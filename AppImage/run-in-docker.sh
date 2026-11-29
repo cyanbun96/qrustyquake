@@ -51,8 +51,6 @@ patch_appimage_elf_header() {
 cd src
 make clean
 
-# -fPIC and -pie are needed on aarch64 for linuxdeploy to work (otherwise ldd on compiled binary crashes)
-#CFLAGS="-fPIC" LDFLAGS="-pie"
 make -O V=1 VERBOSE=1 -j$(nproc) PKGCONFIG="pkg-config --static"
 
 cd ../AppImage
