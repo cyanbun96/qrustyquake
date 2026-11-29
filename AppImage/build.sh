@@ -14,7 +14,7 @@ IMAGE_NAME=bubblesoftapps/qrustyquake-build-multi
 # docker buildx build --progress=plain --platform=linux/amd64,linux/arm64,linux/i386,linux/arm/v7 -t qrustyquake-build --load .
 # and uncomment following line
 # this needs docker with multi-image support
-# IMAGE_NAME=qrustyquake-build
+#IMAGE_NAME=qrustyquake-build
 
 if [ "$1" = "clean" ]; then
     rm -rf AppDir qrustyquake*.AppImage

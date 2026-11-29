@@ -2,14 +2,8 @@ FROM debian:buster
 
 RUN sed -i 's|deb.debian.org|archive.debian.org|g' /etc/apt/sources.list; \
     apt-get update; \
-    apt-get install -y wget; \
-    mkdir /build                 
-
-ARG CMAKE_VERSION=4.5.1
-
-COPY cmake-$CMAKE_VERSION-*.tar.gz /build
-
-RUN apt-get install -y \
+    apt-get install -y \
+            wget \
             build-essential \
             pkg-config \
             libx11-dev \
@@ -40,11 +34,12 @@ RUN apt-get install -y \
             libjack-dev \
             libusb-1.0-0-dev \
             libmpg123-dev \
-            libvorbis-dev
-    
-COPY build-SDL3.sh /build
+            libvorbis-dev; \
+     mkdir /build
 
-RUN  cd /build && ./build-SDL3.sh $CMAKE_VERSION
+COPY cmake-*.tar.gz build-SDL3.sh /build
+
+RUN  cd /build && ./build-SDL3.sh
 
 WORKDIR /build
 CMD AppImage/run-in-docker.sh 
