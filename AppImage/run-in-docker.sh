@@ -52,9 +52,12 @@ cd src
 make clean
 
 # -fPIC and -pie are needed on aarch64 for linuxdeploy to work (otherwise ldd on compiled binary crashes)
-CFLAGS="-fPIC" LDFLAGS="-pie" make -O V=1 VERBOSE=1 -j$(nproc) 
+#CFLAGS="-fPIC" LDFLAGS="-pie"
+make -O V=1 VERBOSE=1 -j$(nproc) PKGCONFIG="pkg-config --static"
 
 cd ../AppImage
+
+
 
 trap 'rm -rf $APPDIR; chown -R $HOST_UID:$HOST_GID ..' EXIT
 
@@ -77,6 +80,12 @@ rm -rf "$APPDIR"
 ./$DEPLOYBIN --appdir "$APPDIR" --executable ../src/$GAME_BIN --desktop-file qrustyquake.desktop --icon-file qqicon.png --output appimage
 
 # normalize AppImage filename, including version and user-facing arch
-mv QrustyQuake-$DEPLOYBIN_PLUGIN_ARCH.AppImage qrustyquake-$GAME_VERSION-linux-$GAME_ARCH.AppImage
+BASENAME=qrustyquake-$GAME_VERSION-linux-$GAME_ARCH
+mv QrustyQuake-$DEPLOYBIN_PLUGIN_ARCH.AppImage $BASENAME.AppImage
+
+# qrustyquake binary is statically linked (except for the glibc) thus can also run standalone
+QRUSTY_STATIC=$BASENAME-static
+cp $APPDIR/usr/bin/qrustyquake $QRUSTY_STATIC
+tar zcf $QRUSTY_STATIC.tar.gz $QRUSTY_STATIC 
 
 
