@@ -106,7 +106,8 @@ target_compile_definitions(qrustyquake PRIVATE AVAIL_SDL3MIXER)
 target_link_libraries(qrustyquake PRIVATE SDL3::SDL3 SDL3_mixer::SDL3_mixer $<TARGET_NAME_IF_EXISTS:Math::Math>)
 
 if(EMSCRIPTEN)
-	file(COPY ${PROJECT_SOURCE_DIR}/emscripten/index.html DESTINATION ${PROJECT_BINARY_DIR})
+	configure_file(${PROJECT_SOURCE_DIR}/emscripten/index.html
+		${PROJECT_BINARY_DIR}/index.html COPYONLY)
 endif()
 
 if(WIN32 OR MSVC OR CMAKE_SYSTEM_NAME STREQUAL "Windows" OR QRUSTYQUAKE_VENDOR_SDL)

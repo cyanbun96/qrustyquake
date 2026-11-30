@@ -25,11 +25,55 @@
 				padding:0;
 				margin: 0;
 			}
+			#loading {
+				position: fixed;
+				inset: 0;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				padding: 0 16px;
+				text-align: center;
+				font-family: monospace;
+			}
+			#loadbar {
+				width: 320px;
+				max-width: 80%;
+				height: 8px;
+				margin: 8px 0;
+				border: 1px solid #808080;
+			}
+			#loadfill {
+				width: 0;
+				height: 100%;
+				background-color: #808080;
+			}
 		</style>
 	</head>
 	<body>
 		<canvas id="canvas" oncontextmenu="event.preventDefault()" hidden=1></canvas>
+		<div id="loading">
+			<div id="loadtext">Downloading engine...</div>
+			<div id="loadbar"><div id="loadfill"></div></div>
+			<div id="loadsize">&nbsp;</div>
+		</div>
 		<script type="text/javascript">
+var loading = document.getElementById("loading");
+var loadText = document.getElementById("loadtext");
+var loadFill = document.getElementById("loadfill");
+var loadSize = document.getElementById("loadsize");
+
+function setLoading(text, size)
+{
+	loadText.textContent = text;
+	loadSize.textContent = size || " ";
+}
+
+function megabytes(bytes)
+{
+	return (bytes / 1e6).toFixed(1);
+}
+
 var Module = {
 	files:
 	{
@@ -47,17 +91,31 @@ var Module = {
 	},
 	canvas: document.getElementById("canvas"),
 	setStatus: function(text)
-	{
-		if (Module.setStatus.interval)
-			clearInterval(Module.setStatus.interval);
+	{ // the .data download says "Downloading data... (loaded/total)"
+		var m = text.match(/\((\d+)\/(\d+)\)/);
+		if (!m)
+			return;
+		var loaded = Number(m[1]);
+		var total = Math.max(Number(m[2]), loaded);
+		loadFill.style.width = loaded / total * 100 + "%";
+		setLoading(loaded < total ? "Downloading game data..."
+			: "Starting...",
+			megabytes(loaded) + " / " + megabytes(total) + " MB");
 	},
-	totalDependencies: 0,
-	monitorRunDependencies: function(left)
+	postRun: function()
+	{ // main has given the browser its first chance to show a frame
+		loading.remove();
+	},
+	onAbort: function(what)
 	{
-		this.totalDependencies = Math.max(this.totalDependencies, left);
-		Module.setStatus(left ? "Preparing... (" + (this.totalDependencies-left) + "/" + this.totalDependencies + ")" : "All downloads complete.");
+		setLoading("Aborted: " + what);
 	}
 };
+
+window.addEventListener("unhandledrejection", function(e)
+{ // a failed .data download ends up here
+	setLoading(String(e.reason));
+});
 
 function begin()
 {
@@ -65,14 +123,16 @@ function begin()
 		return;
 
 	Module.began = true;
-	Module.setStatus("Downloading...");
 
 	var s = document.createElement("script");
 
 	s.setAttribute("src", "qrustyquake.js");
 	s.setAttribute("type", "text/javascript");
 	s.setAttribute("charset", "utf-8");
-	s.addEventListener("error", function() {alert("Oh noes! we got an error!"); Module.setStatus("Unable to download engine javascript");}, false);
+	s.addEventListener("error", function()
+	{
+		setLoading("Couldn't download qrustyquake.js");
+	}, false);
 
 	document.head.appendChild(s);
 }
