@@ -1,14 +1,45 @@
-#!/bin/sh
+#!/bin/bash
 #shellcheck disable=SC2086
 
 set -xe
 
-GAME_BIN=qrustyquake
-GAME_VERSION=$(grep "#define VERSION" src/defines.h  | cut -d ' ' -f 3)
+# one of: amd64, arm64, i386, armhf
+DPKG_ARCH=$(dpkg --print-architecture)
+
+force_link_glibc=$1
+if [ $force_link_glibc -eq 1 ]; then
+    FORCE_LINK_INCLUDE="$(pwd)/AppImage/force_link_glibc_$DPKG_ARCH.h"
+    [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link_glibc=0 
+fi
+
+# System arch. When running in a linux/i386 Docker container it will return the host arch thus possibly x86_64 instead of i386
+# Must use the packaging' sytem arch to get the actual proper arch of the distro
 ARCH=$(uname -m)
+
+DEPLOYBIN_ARCH=$ARCH
+DEPLOYBIN_PLUGIN_ARCH=$ARCH
+
+case $ARCH in
+
+    x86_64)
+        # i386 or x86_64
+        ARCH=$DPKG_ARCH
+        if [ "$ARCH" = "i386" ]; then
+            DEPLOYBIN_ARCH=i386
+            # you'd think it is the same than DEPLOYBIN_ARCH but nope
+            DEPLOYBIN_PLUGIN_ARCH=i686
+        fi
+        ;;
+    armv7l)
+        DEPLOYBIN_ARCH=armhf
+        DEPLOYBIN_PLUGIN_ARCH=armhf
+        ;;
+esac
+
+GAME_BIN=qrustyquake
 APPDIR=AppDir
-DEPLOYBIN=linuxdeploy-${ARCH}.AppImage
-DEPLOYBIN_PLUGIN=linuxdeploy-plugin-appimage-${ARCH}.AppImage
+DEPLOYBIN=linuxdeploy-${DEPLOYBIN_ARCH}.AppImage
+DEPLOYBIN_PLUGIN=linuxdeploy-plugin-appimage-${DEPLOYBIN_PLUGIN_ARCH}.AppImage
 # for running linuxdeploy AppImage without needing FUSE
 export APPIMAGE_EXTRACT_AND_RUN=1
 
@@ -18,19 +49,15 @@ patch_appimage_elf_header() {
     dd if=/dev/zero of=$1 bs=1 count=3 seek=8 conv=notrunc
 }
 
-# if there is a newer version of SDL3 from OBS (Open Build Service), install it
-zypper ref -r SDL3
-zypper --no-refresh in -y SDL3-devel SDL3_mixer-devel
-
 # build qrustyquake
 cd src
 make clean
-# -fPIC and -pie are needed on aarch64 for linuxdeploy to work (otherwise ldd on compiled binary crashes)
-CFLAGS="-fPIC" LDFLAGS="-pie" $(rpm -E '%make_build') RELEASE_FLAGS="$(rpm -E '%optflags')"
+
+CFLAGS="$FORCE_LINK_GLIBC_CFLAGS" make -O V=1 VERBOSE=1 -j$(nproc) PKGCONFIG="pkg-config --static"
 
 cd ../AppImage
 
-trap 'chown -R $HOST_UID:$HOST_GID ..' EXIT
+trap 'rm -rf $APPDIR; chown -R $HOST_UID:$HOST_GID ..' EXIT
 
 if [ ! -x $DEPLOYBIN ]; then
     wget https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20250213-2/$DEPLOYBIN \
@@ -38,7 +65,7 @@ if [ ! -x $DEPLOYBIN ]; then
     chmod +x $DEPLOYBIN $DEPLOYBIN_PLUGIN
 fi
 
-if [ "$ARCH" = "aarch64" ]; then
+if [ "$ARCH" = "aarch64" -o "$ARCH" = "armv7l" ]; then
     # need to patch ELF header of linuxdeploy binaries for them to run on qemu on aarch64
     # otherwise it fails with "cannot execute binary file: Exec format error"
     # https://github.com/AppImage/AppImageKit/issues/828
@@ -50,7 +77,13 @@ rm -rf "$APPDIR"
 
 ./$DEPLOYBIN --appdir "$APPDIR" --executable ../src/$GAME_BIN --desktop-file qrustyquake.desktop --icon-file qqicon.png --output appimage
 
-# normalize AppImage filename, including version
-mv QrustyQuake-$ARCH.AppImage qrustyquake-$GAME_VERSION-linux-$ARCH.AppImage
+mv QrustyQuake-$DEPLOYBIN_PLUGIN_ARCH.AppImage $GAME_BIN.AppImage
 
+# qrustyquake binary is statically linked (except for the glibc) thus can also run standalone
+cp $APPDIR/usr/bin/$GAME_BIN .
 
+if [ $force_link_glibc -eq 1 ]; then
+    # list glibc symbols >= 2.20. if FORCE_LINK_GLIBC_CFLAGS worked there should not be any
+    SYMBOLS=$(readelf -a $GAME_BIN  | grep "@GLIBC_2\.[2-4][0-9]")
+    [ -n "$SYMBOLS" ] && echo "warning: unwanted glibc version symbols:\n\n$SYMBOLS"
+fi
