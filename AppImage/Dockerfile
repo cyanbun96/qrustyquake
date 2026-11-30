@@ -1,9 +1,17 @@
 FROM debian:buster
 
-RUN sed -i 's|deb.debian.org|archive.debian.org|g' /etc/apt/sources.list; \
+ARG force_glibc_link=1
+ENV force_glibc_link=${force_glibc_link}
+
+# bullseye+ needs sed line editing sources.list
+
+RUN set -eux; \
+    sed -r -i 's|(security\|deb).debian.org|archive.debian.org|g' /etc/apt/sources.list; \
+    echo 'deb http://archive.debian.org/debian buster-backports main' >> /etc/apt/sources.list; \
     apt-get update; \
     apt-get install -y \
             wget \
+            file \
             git \
             build-essential \
             pkg-config \
@@ -34,11 +42,12 @@ RUN sed -i 's|deb.debian.org|archive.debian.org|g' /etc/apt/sources.list; \
             libaudio-dev \
             libjack-dev \
             libusb-1.0-0-dev; \
+     apt-get install -y -t buster-backports cmake; \
      mkdir /build
 
-COPY cmake-*.tar.gz build-SDL3.sh /build
+COPY build-SDL3.sh force_link_glibc_*.h /build
 
-RUN  cd /build && ./build-SDL3.sh
+RUN  cd /build && ./build-SDL3.sh ${force_glibc_link}
 
 WORKDIR /build
-CMD AppImage/run-in-docker.sh 
+CMD AppImage/run-in-docker.sh ${force_glibc_link}

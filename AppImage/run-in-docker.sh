@@ -3,12 +3,21 @@
 
 set -xe
 
+# one of: amd64, arm64, i386, armhf
+DPKG_ARCH=$(dpkg --print-architecture)
+
+force_link_glibc=$1
+if [ $force_link_glibc -eq 1 ]; then
+    FORCE_LINK_INCLUDE="$(pwd)/AppImage/force_link_glibc_$DPKG_ARCH.h"
+    [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link_glibc=0 
+fi
+
+[ "$DPKG_ARCH" != "i386" -a "$DPKG_ARCH" != "amd64" ] && force_link_glibc=0
+
 # System arch. When running in a linux/i386 Docker container it will return the host arch thus possibly x86_64 instead of i386
 # Must use the packaging' sytem arch to get the actual proper arch of the distro
 ARCH=$(uname -m)
 
-# arch in the generated AppImage filename
-GAME_ARCH=$ARCH
 DEPLOYBIN_ARCH=$ARCH
 DEPLOYBIN_PLUGIN_ARCH=$ARCH
 
@@ -16,25 +25,20 @@ case $ARCH in
 
     x86_64)
         # i386 or x86_64
-        ARCH=$(dpkg --print-architecture)
-        
+        ARCH=$DPKG_ARCH
         if [ "$ARCH" = "i386" ]; then
-            GAME_ARCH=x86
             DEPLOYBIN_ARCH=i386
             # you'd think it is the same than DEPLOYBIN_ARCH but nope
             DEPLOYBIN_PLUGIN_ARCH=i686
         fi
         ;;
     armv7l)
-        GAME_ARCH=armhf
         DEPLOYBIN_ARCH=armhf
         DEPLOYBIN_PLUGIN_ARCH=armhf
         ;;
 esac
-        
 
 GAME_BIN=qrustyquake
-GAME_VERSION=$(grep "#define VERSION" src/defines.h  | cut -d ' ' -f 3)
 APPDIR=AppDir
 DEPLOYBIN=linuxdeploy-${DEPLOYBIN_ARCH}.AppImage
 DEPLOYBIN_PLUGIN=linuxdeploy-plugin-appimage-${DEPLOYBIN_PLUGIN_ARCH}.AppImage
@@ -51,11 +55,9 @@ patch_appimage_elf_header() {
 cd src
 make clean
 
-make -O V=1 VERBOSE=1 -j$(nproc) PKGCONFIG="pkg-config --static"
+CFLAGS="$FORCE_LINK_GLIBC_CFLAGS" make -O V=1 VERBOSE=1 -j$(nproc) PKGCONFIG="pkg-config --static"
 
 cd ../AppImage
-
-
 
 trap 'rm -rf $APPDIR; chown -R $HOST_UID:$HOST_GID ..' EXIT
 
@@ -77,13 +79,13 @@ rm -rf "$APPDIR"
 
 ./$DEPLOYBIN --appdir "$APPDIR" --executable ../src/$GAME_BIN --desktop-file qrustyquake.desktop --icon-file qqicon.png --output appimage
 
-# normalize AppImage filename, including version and user-facing arch
-BASENAME=qrustyquake-$GAME_VERSION-linux-$GAME_ARCH
-mv QrustyQuake-$DEPLOYBIN_PLUGIN_ARCH.AppImage $BASENAME.AppImage
+mv QrustyQuake-$DEPLOYBIN_PLUGIN_ARCH.AppImage $GAME_BIN.AppImage
 
 # qrustyquake binary is statically linked (except for the glibc) thus can also run standalone
-QRUSTY_STATIC=$BASENAME-static
-cp $APPDIR/usr/bin/qrustyquake $QRUSTY_STATIC
-tar zcf $QRUSTY_STATIC.tar.gz $QRUSTY_STATIC 
+cp $APPDIR/usr/bin/$GAME_BIN .
 
-
+if [ $force_link_glibc -eq 1 ]; then
+    # list glibc symbols >= 2.20. if FORCE_LINK_GLIBC_CFLAGS worked there should not be any
+    SYMBOLS=$(readelf -a $GAME_BIN  | grep "@GLIBC_2\.[2-4][0-9]")
+    [ -n "$SYMBOLS" ] && echo "warning: unwanted glibc version symbols:\n\n$SYMBOLS"
+fi

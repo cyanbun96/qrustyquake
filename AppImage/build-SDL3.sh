@@ -2,52 +2,37 @@
 
 set -xe
 
-CMAKE_VERSION=4.5.1
+# one of: amd64, arm64, i386, armhf
+DPKG_ARCH=$(dpkg --print-architecture)
+
+force_link_glibc=$1
+if [ $force_link_glibc -eq 1 ]; then
+    FORCE_LINK_INCLUDE="$(pwd)/force_link_glibc_$DPKG_ARCH.h"
+    [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link_glibc=0
+fi
+
+read -d . DEBIAN_VERSION < /etc/debian_version
+
 SDL_VERSION=3.4.20
 SDL_MIXER_VERSION=3.2.4
 
+# not used for now, maybe later
+if (( DEBIAN_VERSION > 10 )); then
+    # bullseye+
+    packages="libpipewire-0.3-dev liburing-dev"
+    if (( DEBIAN_VERSION > 11 )); then
+        # bookworm+
+        packages+=" libdecor-0-dev"
+    fi
+    apt-get install $packages
+fi
+
 MAKE_OPTS="-j$(nproc) -O VERBOSE=1 V=1"
-
-### Install cmake
-
-# system arch: x86_64, aarch64, armv7l
-ARCH=$(uname -m)
-
-# https://wiki.debian.org/SupportedArchitectures
-# distro packaging arch: amd64, arm64, i386, armhf
-DPKG_ARCH=$(dpkg --print-architecture)
-
-case $DPKG_ARCH in
-    amd64|arm64)
-
-        # install pre-built cmake binary hosted on Kitware
-        
-        CMAKE_INSTALL_SCRIPT=cmake-$CMAKE_VERSION-linux-$ARCH.sh
-        wget https://github.com/Kitware/CMake/releases/download/v$CMAKE_VERSION/$CMAKE_INSTALL_SCRIPT
-        sh ./$CMAKE_INSTALL_SCRIPT --skip-license --prefix=/usr
-        rm $CMAKE_INSTALL_SCRIPT
-        ;;
-
-    i386|armhf)
-
-        # install local pre-built binary
-        CMAKE_INSTALL_ARCHIVE=cmake-$CMAKE_VERSION-$DPKG_ARCH.tar.gz
-        tar zxvf $CMAKE_INSTALL_ARCHIVE -C /
-        ;;
-
-    *)
-        echo "Unsupported architecure"
-        exit 1
-        ;;
-esac
-
-rm cmake-$CMAKE_VERSION-*.tar.gz
 
 ### Compile SDL3 as static lib (libSDL.a) that dynamically loads (dlopen) its dependencies at runtime
 
 wget https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz
 tar zxvf SDL3-$SDL_VERSION.tar.gz
-rm SDL3-$SDL_VERSION.tar.gz
 pushd SDL3-$SDL_VERSION
 
 # Debian Buster ships wayland-client 1.16 while SDL3 expects >= 1.18
@@ -59,6 +44,7 @@ cd build
 cmake .. \
       -DCMAKE_INSTALL_PREFIX=/usr \
       -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_C_FLAGS="${FORCE_LINK_GLIBC_CFLAGS}" \
       -DSDL_STATIC=ON \
       -DSDL_TEST_LIBRARY=OFF\
       -DSDL_INSTALL_DOCS=OFF
@@ -90,7 +76,7 @@ cat > .gitmodules <<EOF
 EOF
 external/download.sh
 
-# workaround for cmake FPU detection on aarch64 causing compilation failure 
+# workaround for cmake FPU detection on amd64/armhf causing compilation failure 
 sed -i \
     's/cmake_host_system_information(RESULT HAVE_FPU QUERY HAS_FPU)/set(HAVE_FPU 1)/' \
     external/mpg123/ports/cmake/src/CMakeLists.txt
@@ -101,13 +87,16 @@ cd build
 cmake .. \
       -DCMAKE_INSTALL_PREFIX=/usr \
       -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_C_FLAGS="$FORCE_LINK_GLIBC_CFLAGS" \
       -DBUILD_SHARED_LIBS=OFF \
       -DSDLMIXER_VENDORED=ON \
       -DSDLMIXER_AIFF=OFF \
       -DSDLMIXER_AU=OFF \
       -DSDLMIXER_DEPS_SHARED=OFF \
       -DSDLMIXER_EXAMPLES=OFF \
-      -DSDLMIXER_FLAC=OFF \
+      -DSDLMIXER_FLAC=ON \
+      -DSDLMIXER_FLAC_DRFLAC=ON \
+      -DSDLMIXER_FLAC_LIBFLAC=OFF \
       -DSDLMIXER_GME=OFF \
       -DSDLMIXER_MIDI=OFF \
       -DSDLMIXER_MOD=OFF \
@@ -119,7 +108,7 @@ cmake .. \
       -DSDLMIXER_VOC=OFF \
       -DSDLMIXER_VORBIS_VORBISFILE=ON \
       -DSDLMIXER_VORBIS_STB=OFF \
-      -DSDLMIXER_WAVE=OFF \
+      -DSDLMIXER_WAVE=ON \
       -DSDLMIXER_WAVPACK=OFF
 
 # hack to force the linker to link statically with libSDL3.a (instead of linking with the .so)
