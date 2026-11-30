@@ -12,8 +12,6 @@ if [ $force_link_glibc -eq 1 ]; then
     [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link_glibc=0 
 fi
 
-[ "$DPKG_ARCH" != "i386" -a "$DPKG_ARCH" != "amd64" ] && force_link_glibc=0
-
 # System arch. When running in a linux/i386 Docker container it will return the host arch thus possibly x86_64 instead of i386
 # Must use the packaging' sytem arch to get the actual proper arch of the distro
 ARCH=$(uname -m)
