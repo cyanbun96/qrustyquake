@@ -2,14 +2,8 @@
 #define SET_GLIBC_LINK_VERSIONS_HEADER
 //2.28 pthread. Used by gnutls 3.7.10
 //__asm__(".symver thrd_exit,pthread_exit@GLIBC_2.2.5");
-// symbols introduced in GLIBC_2.33
+// symbols introduced in GLIBC_2.28
 __asm__(".symver fcntl64,fcntl@GLIBC_2.2.5");
-__asm__(".symver lstat64,statfs@GLIBC_2.2.5");
-__asm__(".symver stat64,statfs@GLIBC_2.2.5");
-__asm__(".symver stat,statfs@GLIBC_2.2.5");
-__asm__(".symver fstat64,fstatfs64@GLIBC_2.2.5");
-__asm__(".symver fstat,fstatfs@GLIBC_2.2.5");
-__asm__(".symver mknod,__xmknod@GLIBC_2.2.5");
 //
 __asm__(".symver _Exit,_Exit@GLIBC_2.2.5");
 __asm__(".symver _IO_2_1_stderr_,_IO_2_1_stderr_@GLIBC_2.2.5");

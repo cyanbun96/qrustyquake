@@ -19,26 +19,31 @@ IMAGE_NAME=bubblesoftapps/qrustyquake-build-multi
 GAME_BIN=qrustyquake
 
 if [ "$1" = "clean" ]; then
-    rm -rf AppDir $GAME_BIN $GAME_BIN*{.AppImage,-static}
+    rm -rf AppDir $GAME_BIN $GAME_BIN*.AppImage $GAME_BIN*-static $GAME_BIN*-static.tar.gz
     exit 0
 fi
 
-set -x
+set -xe
 
 GAME_VERSION=$(grep "#define VERSION" ../src/defines.h  | cut -d ' ' -f 3)
 
+# Docker also accepts linux/x86_64 and linux/i386 for these
 case $PLATFORM in
-    linux/amd64)
+    linux/amd64|linux/x86_64)
         GAME_ARCH=x86_64
         ;;
     linux/arm64)
         GAME_ARCH=aarch64
         ;;
-    linux/386)
+    linux/386|linux/i386)
         GAME_ARCH=x86
         ;;
     linux/arm/v7)
         GAME_ARCH=armhf
+        ;;
+    *)
+        echo "Unsupported platform: $PLATFORM"
+        exit 1
         ;;
 esac
 
@@ -50,8 +55,6 @@ docker run \
 	-e HOST_UID="$(id -u)" \
 	-e HOST_GID="$(id -g)" \
 	"$IMAGE_NAME"
-
-set -e
 
 BASENAME=$GAME_BIN-$GAME_VERSION-linux-$GAME_ARCH
 

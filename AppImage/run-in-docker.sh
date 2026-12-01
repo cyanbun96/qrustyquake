@@ -83,7 +83,10 @@ mv QrustyQuake-$DEPLOYBIN_PLUGIN_ARCH.AppImage $GAME_BIN.AppImage
 cp $APPDIR/usr/bin/$GAME_BIN .
 
 if [ $force_link_glibc -eq 1 ]; then
-    # list glibc symbols >= 2.20. if FORCE_LINK_GLIBC_CFLAGS worked there should not be any
-    SYMBOLS=$(readelf -a $GAME_BIN  | grep "@GLIBC_2\.[2-4][0-9]")
-    [ -n "$SYMBOLS" ] && echo "warning: unwanted glibc version symbols:\n\n$SYMBOLS"
+    # list glibc symbols newer than 2.17. if FORCE_LINK_GLIBC_CFLAGS worked there should not be any
+    # (grep finding nothing must not end the script under set -e)
+    SYMBOLS=$(readelf -a $GAME_BIN | grep -E "@GLIBC_2\.(1[89]|[2-9][0-9])" || true)
+    if [ -n "$SYMBOLS" ]; then
+        printf 'warning: unwanted glibc version symbols:\n\n%s\n' "$SYMBOLS"
+    fi
 fi
