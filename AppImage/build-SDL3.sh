@@ -11,23 +11,13 @@ if [ $force_link_glibc -eq 1 ]; then
     [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link_glibc=0
 fi
 
-read -d . DEBIAN_VERSION < /etc/debian_version
-
 SDL_VERSION=3.4.20
 SDL_MIXER_VERSION=3.2.4
 
-# not used for now, maybe later
-if (( DEBIAN_VERSION > 10 )); then
-    # bullseye+
-    packages="libpipewire-0.3-dev liburing-dev"
-    if (( DEBIAN_VERSION > 11 )); then
-        # bookworm+
-        packages+=" libdecor-0-dev"
-    fi
-    apt-get install $packages
-fi
-
 MAKE_OPTS="-j$(nproc) -O VERBOSE=1 V=1"
+CMAKE_C_FLAGS="${FORCE_LINK_GLIBC_CFLAGS}"
+# on 32-bit archs force fcntl instead of fcntl64 which is glibc 2.28 only
+[ "$DPKG_ARCH" = "i386" ] && CMAKE_C_FLAGS+=" -D_FILE_OFFSET_BITS=32"
 
 ### Compile SDL3 as static lib (libSDL.a) that dynamically loads (dlopen) its dependencies at runtime
 
@@ -35,8 +25,22 @@ wget https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SD
 tar zxvf SDL3-$SDL_VERSION.tar.gz
 pushd SDL3-$SDL_VERSION
 
-# Debian Buster ships wayland-client 1.16 while SDL3 expects >= 1.18
-sed -i 's/wayland-client>=1.18/wayland-client>=1.16/' cmake/sdlchecks.cmake
+
+# edit 1: disable check for sem_clockwait() introduced in glibc 2.30
+#     -e 's#\${COMPILER_HAS_SEM_CLOCKWAIT}#0#' 
+# edit 2: remove the pipewire version check. bullsyeye ships 0.3.19
+# edit 3: disable pipewire camera support that requires a newer version of pipewire and that we don't need anyway
+sed -i \
+    -e 's/libpipewire-0.3>=0.3.44/libpipewire-0.3/' \
+    -e 's/SDL_CAMERA_DRIVER_PIPEWIRE 1/SDL_CAMERA_DRIVER_PIPEWIRE 0/' \
+    cmake/sdlchecks.cmake
+
+# replace these PW_KEY_* pipewire #define by their value as they are not present in the old pipepire version of bullseye
+sed -i \
+    -e 's/PW_KEY_CONFIG_NAME/"config.name"/' \
+    -e 's/PW_KEY_NODE_RATE/"node.rate"/' \
+    -e 's/PW_KEY_TARGET_OBJECT/"target.object"/' \
+    src/audio/pipewire/SDL_pipewire.c
 
 mkdir build
 cd build
@@ -44,10 +48,11 @@ cd build
 cmake .. \
       -DCMAKE_INSTALL_PREFIX=/usr \
       -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_C_FLAGS="${FORCE_LINK_GLIBC_CFLAGS}" \
+      -DCMAKE_C_FLAGS="$CMAKE_C_FLAGS" \
       -DSDL_STATIC=ON \
       -DSDL_TEST_LIBRARY=OFF\
       -DSDL_INSTALL_DOCS=OFF
+
 make $MAKE_OPTS
 make install
 
@@ -87,7 +92,7 @@ cd build
 cmake .. \
       -DCMAKE_INSTALL_PREFIX=/usr \
       -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_C_FLAGS="$FORCE_LINK_GLIBC_CFLAGS" \
+      -DCMAKE_C_FLAGS="$CMAKE_C_FLAGS" \
       -DBUILD_SHARED_LIBS=OFF \
       -DSDLMIXER_VENDORED=ON \
       -DSDLMIXER_AIFF=OFF \

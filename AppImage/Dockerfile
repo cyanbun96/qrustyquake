@@ -1,13 +1,11 @@
-FROM debian:buster
+FROM debian:bullseye
 
 ARG force_glibc_link=1
 ENV force_glibc_link=${force_glibc_link}
 
-# bullseye+ needs sed line editing sources.list
-
 RUN set -eux; \
     sed -r -i 's|(security\|deb).debian.org|archive.debian.org|g' /etc/apt/sources.list; \
-    echo 'deb http://archive.debian.org/debian buster-backports main' >> /etc/apt/sources.list; \
+    echo 'deb http://archive.debian.org/debian bullseye-backports main' >> /etc/apt/sources.list; \
     apt-get update; \
     apt-get install -y \
             wget \
@@ -39,10 +37,11 @@ RUN set -eux; \
             libthai-dev \
             libasound2-dev \
             libpulse-dev \
+            libpipewire-0.3-dev \
             libaudio-dev \
             libjack-dev \
             libusb-1.0-0-dev; \
-     apt-get install -y -t buster-backports cmake; \
+     apt-get install -y -t bullseye-backports cmake; \
      mkdir /build
 
 COPY build-SDL3.sh force_link_glibc_*.h /build

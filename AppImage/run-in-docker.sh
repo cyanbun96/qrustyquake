@@ -7,9 +7,10 @@ set -xe
 DPKG_ARCH=$(dpkg --print-architecture)
 
 force_link_glibc=$1
+
 if [ $force_link_glibc -eq 1 ]; then
     FORCE_LINK_INCLUDE="$(pwd)/AppImage/force_link_glibc_$DPKG_ARCH.h"
-    [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link_glibc=0 
+    [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link#_glibc=0
 fi
 
 # System arch. When running in a linux/i386 Docker container it will return the host arch thus possibly x86_64 instead of i386
@@ -50,12 +51,22 @@ patch_appimage_elf_header() {
 }
 
 # build qrustyquake
+
+# patch replacing exp(), pow() and powf() by their SDL version
+# for not using the glibc version of those symbols that are v2.27+
+patch -p1 < AppImage/glibc_pow_exp.patch
+
 cd src
 make clean
 
-CFLAGS="$FORCE_LINK_GLIBC_CFLAGS" make -O V=1 VERBOSE=1 -j$(nproc) PKGCONFIG="pkg-config --static"
+export CFLAGS="$FORCE_LINK_GLIBC_CFLAGS"
+[ "$DPKG_ARCH" = "i386" -o "$DPKG_ARCH" = "armhf" ] && CFLAGS+=" -D_FILE_OFFSET_BITS=32"
 
-cd ../AppImage
+make -O V=1 VERBOSE=1 -j$(nproc) PKGCONFIG="pkg-config --static"
+
+cd ..
+patch -p1 -R < AppImage/glibc_pow_exp.patch
+cd AppImage
 
 trap 'rm -rf $APPDIR; chown -R $HOST_UID:$HOST_GID ..' EXIT
 
@@ -85,7 +96,7 @@ cp $APPDIR/usr/bin/$GAME_BIN .
 if [ $force_link_glibc -eq 1 ]; then
     # list glibc symbols newer than 2.17. if FORCE_LINK_GLIBC_CFLAGS worked there should not be any
     # (grep finding nothing must not end the script under set -e)
-    SYMBOLS=$(readelf -a $GAME_BIN | grep -E "@GLIBC_2\.(1[89]|[2-9][0-9])" || true)
+    SYMBOLS=$(readelf -W -a $GAME_BIN | grep -E "@GLIBC_2\.(1[89]|[2-9][0-9])" || true)
     if [ -n "$SYMBOLS" ]; then
         printf 'warning: unwanted glibc version symbols:\n\n%s\n' "$SYMBOLS"
     fi
