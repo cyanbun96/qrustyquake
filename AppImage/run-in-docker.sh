@@ -10,7 +10,7 @@ force_link_glibc=$1
 
 if [ $force_link_glibc -eq 1 ]; then
     FORCE_LINK_INCLUDE="$(pwd)/AppImage/force_link_glibc_$DPKG_ARCH.h"
-    [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link#_glibc=0
+    [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link_glibc=0
 fi
 
 # System arch. When running in a linux/i386 Docker container it will return the host arch thus possibly x86_64 instead of i386
