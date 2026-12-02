@@ -26,10 +26,8 @@ tar zxvf SDL3-$SDL_VERSION.tar.gz
 pushd SDL3-$SDL_VERSION
 
 
-# edit 1: disable check for sem_clockwait() introduced in glibc 2.30
-#     -e 's#\${COMPILER_HAS_SEM_CLOCKWAIT}#0#' 
-# edit 2: remove the pipewire version check. bullsyeye ships 0.3.19
-# edit 3: disable pipewire camera support that requires a newer version of pipewire and that we don't need anyway
+# edit 1: remove the pipewire version check. bullseye ships 0.3.19
+# edit 2: disable pipewire camera support that requires a newer version of pipewire and that we don't need anyway
 sed -i \
     -e 's/libpipewire-0.3>=0.3.44/libpipewire-0.3/' \
     -e 's/SDL_CAMERA_DRIVER_PIPEWIRE 1/SDL_CAMERA_DRIVER_PIPEWIRE 0/' \
