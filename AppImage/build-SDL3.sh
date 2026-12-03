@@ -76,7 +76,7 @@ cat > .gitmodules <<EOF
 [submodule "external/mpg123"]
 	path = external/mpg123
 	url = https://github.com/libsdl-org/mpg123.git
-	branch = v1.33.4-SDL
+	branch = v1.33.7-SDL
 EOF
 external/download.sh
 
