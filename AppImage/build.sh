@@ -7,8 +7,8 @@ PLATFORM=${1:-linux/amd64}
 
 # multi-arch image (linux/amd64, linux/arm64, linux/i386, linux/arm/v7) hosted on Docker Hub
 # it can be built and uploaded with:
-# docker buildx build --progress=plain --platform=linux/amd64,linux/arm64,linux/i386,linux/arm/v7 -t <docker hub username>/qrustyquake-build-multi  --push .
-IMAGE_NAME=bubblesoftapps/qrustyquake-build-multi
+# docker buildx build --progress=plain --platform=linux/amd64,linux/arm64,linux/i386,linux/arm/v7 -t <docker hub username>/qrustyquake-build-debian11  --push .
+IMAGE_NAME=bubblesoftapps/qrustyquake-build-debian11
 
 # if you prefer a local image, generate it locally once with:
 # docker buildx build --progress=plain --platform=linux/amd64,linux/arm64,linux/i386,linux/arm/v7 -t qrustyquake-build --load .

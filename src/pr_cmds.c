@@ -1274,7 +1274,7 @@ static void PF_atan2()
 static void PF_Sqrt()
 { G_FLOAT(OFS_RETURN) = sqrt(G_FLOAT(OFS_PARM0)); }
 static void PF_pow()
-{ G_FLOAT(OFS_RETURN) = pow(G_FLOAT(OFS_PARM0), G_FLOAT(OFS_PARM1)); }
+{ G_FLOAT(OFS_RETURN) = SDL_pow(G_FLOAT(OFS_PARM0), G_FLOAT(OFS_PARM1)); }
 static void PF_stof()
 { G_FLOAT(OFS_RETURN) = atof(G_STRING(OFS_PARM0)); }
 

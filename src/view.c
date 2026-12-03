@@ -108,7 +108,7 @@ void BuildGammaTable(f32 g)
 		return;
 	}
 	for(s32 i = 0; i < 256; i++){
-		s32 inf = 255 * pow((i + 0.5) / 255.5, g) + 0.5;
+		s32 inf = 255 * SDL_pow((i + 0.5) / 255.5, g) + 0.5;
 		if(inf < 0) inf = 0;
 		if(inf > 255) inf = 255;
 		gammatable[i] = inf;
