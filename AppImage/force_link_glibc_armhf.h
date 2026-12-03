@@ -7,8 +7,9 @@ __asm__(".symver logf,logf@GLIBC_2.4");
 __asm__(".symver powf,powf@GLIBC_2.4");
 __asm__(".symver memfd_create,memfd_create@GLIBC_WRAP_ERROR_SYMBOL_NOT_PRESENT_IN_REQUESTED_VERSION");
 
-// 2.28
-__asm__(".symver fcntl,fcntl@GLIBC_2.4");
+// 2.28. with large file support fcntl is fcntl64; the old fcntl handles the
+// 64-bit lock commands too
+__asm__(".symver fcntl64,fcntl@GLIBC_2.4");
 
 // 2.29
 __asm__(".symver exp,exp@GLIBC_2.4");

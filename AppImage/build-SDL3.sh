@@ -18,8 +18,6 @@ MAKE_OPTS="-j$(nproc) -O VERBOSE=1 V=1"
 
 if [ $force_link_glibc -eq 1 ]; then
     CMAKE_C_FLAGS="${FORCE_LINK_GLIBC_CFLAGS}"
-    # on 32-bit archs force fcntl instead of fcntl64 which is glibc 2.28 only
-    [ "$DPKG_ARCH" = "i386" ] && CMAKE_C_FLAGS+=" -D_FILE_OFFSET_BITS=32"
 fi
 
 ### Compile SDL3 as static lib (libSDL.a) that dynamically loads (dlopen) its dependencies at runtime
@@ -127,8 +125,9 @@ make install
 
 # workaround cmake/CMakeList.txt bug in sdl3-mixer.pc where the TARGET_FILE_BASE_NAME generator does not expand
 # when compiling SDL mixer as a static lib with vendored deps
+# (static libs go before the ones they use: ogg after vorbis, or only LTO links)
 sed -i \
-    's/-l$<TARGET_FILE_BASE_NAME:vorbisfile> -l$<TARGET_FILE_BASE_NAME:MPG123::mpg123>/-lmpg123 -logg -lvorbisfile -lvorbis/' \
+    's/-l$<TARGET_FILE_BASE_NAME:vorbisfile> -l$<TARGET_FILE_BASE_NAME:MPG123::mpg123>/-lvorbisfile -lvorbis -logg -lmpg123/' \
     /usr/lib/$MULTIARCH/pkgconfig/sdl3-mixer.pc
 
 
