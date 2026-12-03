@@ -11,8 +11,8 @@ if [ $force_link_glibc -eq 1 ]; then
     [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link_glibc=0
 fi
 
-SDL_VERSION=3.4.20
-SDL_MIXER_VERSION=3.2.4
+SDL_VERSION=3.4.22
+SDL_MIXER_VERSION=3.2.6
 
 MAKE_OPTS="-j$(nproc) -O VERBOSE=1 V=1"
 
