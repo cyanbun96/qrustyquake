@@ -463,7 +463,8 @@ void R_DitherRGBA(u8 *pic, s32 w, s32 h, f32 dither, dithermeaning_t *dm)
 static f32 Lin(f32 v)
 { // 0-255 sRGB to 0-1 linear light
 	v /= 255;
-	return v > 0.04045f ? SDL_powf((v + 0.055f) / 1.055f, 2.4f) : v / 12.92f;
+	return v > 0.04045f ?
+		SDL_powf((v + 0.055f) / 1.055f, 2.4f) : v / 12.92f;
 }
 
 static f32 Form(f32 (*w)[3], const f32 *x, const f32 *y)
