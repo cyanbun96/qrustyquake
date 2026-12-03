@@ -15,9 +15,12 @@ SDL_VERSION=3.4.20
 SDL_MIXER_VERSION=3.2.4
 
 MAKE_OPTS="-j$(nproc) -O VERBOSE=1 V=1"
-CMAKE_C_FLAGS="${FORCE_LINK_GLIBC_CFLAGS}"
-# on 32-bit archs force fcntl instead of fcntl64 which is glibc 2.28 only
-[ "$DPKG_ARCH" = "i386" ] && CMAKE_C_FLAGS+=" -D_FILE_OFFSET_BITS=32"
+
+if [ $force_link_glibc -eq 1 ]; then
+    CMAKE_C_FLAGS="${FORCE_LINK_GLIBC_CFLAGS}"
+    # on 32-bit archs force fcntl instead of fcntl64 which is glibc 2.28 only
+    [ "$DPKG_ARCH" = "i386" ] && CMAKE_C_FLAGS+=" -D_FILE_OFFSET_BITS=32"
+fi
 
 ### Compile SDL3 as static lib (libSDL.a) that dynamically loads (dlopen) its dependencies at runtime
 

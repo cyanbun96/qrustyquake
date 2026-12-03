@@ -55,8 +55,10 @@ patch_appimage_elf_header() {
 cd src
 make clean
 
-export CFLAGS="$FORCE_LINK_GLIBC_CFLAGS"
-[ "$DPKG_ARCH" = "i386" -o "$DPKG_ARCH" = "armhf" ] && CFLAGS+=" -D_FILE_OFFSET_BITS=32"
+if [ $force_link_glibc -eq 1 ]; then
+    export CFLAGS="$FORCE_LINK_GLIBC_CFLAGS"
+    [ "$DPKG_ARCH" = "i386" -o "$DPKG_ARCH" = "armhf" ] && CFLAGS+=" -D_FILE_OFFSET_BITS=32"
+fi
 
 make -O V=1 VERBOSE=1 -j$(nproc) PKGCONFIG="pkg-config --static"
 
