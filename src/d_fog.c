@@ -439,7 +439,7 @@ static void Fog_BuildLevels(f32 density, bool radial)
 		// past these ends it's levels 0 and 63 without exp, the
 		// background's negative z is past the near one. NaN, never
 		// a z, gets all.
-		f64 a = kr < 0.06 ? 0 : !(kr <= 3) ? 1 : 1 - exp(-kr * kr);
+		f64 a = kr < 0.06 ? 0 : !(kr <= 3) ? 1 : 1 - SDL_exp(-kr * kr);
 		fog_level[i] = a * (FOG_LEVELS - 1) + 0.5;
 	}
 	fog_level_d = density;
