@@ -64,20 +64,7 @@ tar zxvf release-$SDL_MIXER_VERSION.tar.gz
 pushd SDL_mixer-release-$SDL_MIXER_VERSION
 
 # Download only required vendored libs instead of them all
-cat > .gitmodules <<EOF
-[submodule "external/ogg"]
-	path = external/ogg
-	url = https://github.com/libsdl-org/ogg.git
-	branch = v1.3.5-SDL
-[submodule "external/vorbis"]
-	path = external/vorbis
-	url = https://github.com/libsdl-org/vorbis.git
-	branch = v1.3.7-SDL
-[submodule "external/mpg123"]
-	path = external/mpg123
-	url = https://github.com/libsdl-org/mpg123.git
-	branch = v1.33.7-SDL
-EOF
+grep --no-group-separator -A 2 -E "external/(ogg|vorbis|mpg123)" .gitmodules > .gitmodules.new && mv .gitmodules.new .gitmodules
 external/download.sh
 
 # workaround for cmake FPU detection on amd64/armhf causing compilation failure 
