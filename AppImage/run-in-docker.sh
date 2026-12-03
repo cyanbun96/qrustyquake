@@ -52,10 +52,6 @@ patch_appimage_elf_header() {
 
 # build qrustyquake
 
-# patch replacing exp(), pow() and powf() by their SDL version
-# for not using the glibc version of those symbols that are v2.27+
-patch -p1 < AppImage/glibc_pow_exp.patch
-
 cd src
 make clean
 
@@ -64,9 +60,7 @@ export CFLAGS="$FORCE_LINK_GLIBC_CFLAGS"
 
 make -O V=1 VERBOSE=1 -j$(nproc) PKGCONFIG="pkg-config --static"
 
-cd ..
-patch -p1 -R < AppImage/glibc_pow_exp.patch
-cd AppImage
+cd ../AppImage
 
 trap 'rm -rf $APPDIR; chown -R $HOST_UID:$HOST_GID ..' EXIT
 
