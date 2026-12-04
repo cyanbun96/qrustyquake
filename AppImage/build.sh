@@ -47,10 +47,19 @@ case $PLATFORM in
         ;;
 esac
 
+# Docker 29.4.2's seccomp profile makes socketcall fail with ENOSYS, and
+# Debian 11's i386 glibc opens every socket through it, so downloads
+# fail. 29.4.3 reverted it, but GitHub's runners shipped 29.4.2
+DOCKER_OPTS=
+if [ "$GAME_ARCH" = "x86" ]; then
+    DOCKER_OPTS="--security-opt seccomp=unconfined"
+fi
+
 # produces "qrustyquake.AppImage" and static "qrustyquake" binaries
 docker run \
 	--platform="$PLATFORM" \
 	--rm \
+	$DOCKER_OPTS \
 	-v "$(cd .. && pwd):/build" \
 	-e HOST_UID="$(id -u)" \
 	-e HOST_GID="$(id -g)" \
