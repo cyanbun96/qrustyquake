@@ -13,27 +13,29 @@ if [ $force_link_glibc -eq 1 ]; then
     [ -f $FORCE_LINK_INCLUDE ] && FORCE_LINK_GLIBC_CFLAGS="-include $FORCE_LINK_INCLUDE" || force_link_glibc=0
 fi
 
-# System arch. When running in a linux/i386 Docker container it will return the host arch thus possibly x86_64 instead of i386
-# Must use the packaging' sytem arch to get the actual proper arch of the distro
-ARCH=$(uname -m)
-
-DEPLOYBIN_ARCH=$ARCH
-DEPLOYBIN_PLUGIN_ARCH=$ARCH
-
-case $ARCH in
-
-    x86_64)
-        # i386 or x86_64
-        ARCH=$DPKG_ARCH
-        if [ "$ARCH" = "i386" ]; then
-            DEPLOYBIN_ARCH=i386
-            # you'd think it is the same than DEPLOYBIN_ARCH but nope
-            DEPLOYBIN_PLUGIN_ARCH=i686
-        fi
+# Use the distro's packaging arch. uname -m reports the kernel's, which in
+# a 32-bit container on a 64-bit kernel is the host's (x86_64 or aarch64)
+case $DPKG_ARCH in
+    amd64)
+        DEPLOYBIN_ARCH=x86_64
+        DEPLOYBIN_PLUGIN_ARCH=x86_64
         ;;
-    armv7l)
+    i386)
+        DEPLOYBIN_ARCH=i386
+        # you'd think it is the same than DEPLOYBIN_ARCH but nope
+        DEPLOYBIN_PLUGIN_ARCH=i686
+        ;;
+    arm64)
+        DEPLOYBIN_ARCH=aarch64
+        DEPLOYBIN_PLUGIN_ARCH=aarch64
+        ;;
+    armhf)
         DEPLOYBIN_ARCH=armhf
         DEPLOYBIN_PLUGIN_ARCH=armhf
+        ;;
+    *)
+        echo "Unsupported architecture: $DPKG_ARCH"
+        exit 1
         ;;
 esac
 
@@ -71,7 +73,7 @@ if [ ! -x $DEPLOYBIN ]; then
     chmod +x $DEPLOYBIN $DEPLOYBIN_PLUGIN
 fi
 
-if [ "$ARCH" = "aarch64" -o "$ARCH" = "armv7l" ]; then
+if [ "$DPKG_ARCH" = "arm64" -o "$DPKG_ARCH" = "armhf" ]; then
     # need to patch ELF header of linuxdeploy binaries for them to run on qemu on aarch64
     # otherwise it fails with "cannot execute binary file: Exec format error"
     # https://github.com/AppImage/AppImageKit/issues/828
