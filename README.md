@@ -251,7 +251,7 @@ Build requirements (v1.0.2):
 | **Android Termux** | AArch64 | Hardware | 1.0.2 | Ran through X11 with touch controls. *Unpleasant*. |
 | **Web (Emscripten)** | WebAssembly | Browsers | 1.0.2 | Dark magic performed by Erysdren, please don't ask me about it. CMakeLists updated by Pup Luka (since commit 5b68511) |
 
-GitHub Actions builds Windows, both Linux AppImages, DOS and the Android APK on every push.
+GitHub Actions builds Windows, the Linux AppImages (x86_64, x86, AArch64 and armhf), DOS and the Android APK on every push.
 
 # Credits
 
