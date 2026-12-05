@@ -93,8 +93,9 @@ cp $APPDIR/usr/bin/$GAME_BIN .
 if [ $force_link_glibc -eq 1 ]; then
     # list glibc symbols newer than 2.17. if FORCE_LINK_GLIBC_CFLAGS worked there should not be any
     # (grep finding nothing must not end the script under set -e)
-    SYMBOLS=$(readelf -W -a $GAME_BIN | grep -E "@GLIBC_2\.(1[89]|[2-9][0-9])" || true)
+    SYMBOLS=$(readelf -W --dyn-syms $GAME_BIN | grep -E "@GLIBC_2\.(1[89]|[2-9][0-9])" || true)
     if [ -n "$SYMBOLS" ]; then
-        printf 'warning: unwanted glibc version symbols:\n\n%s\n' "$SYMBOLS"
+        printf 'exiting: unwanted glibc version symbols > 2.17'
+        exit 1
     fi
 fi
