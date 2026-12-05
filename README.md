@@ -158,20 +158,6 @@ Memory is allocated as needed, so huge maps like The Immortal Lock load without 
 - Maps and mods made on Windows work on Linux and macOS: file names aren't case-sensitive, and Windows-style paths work
 - Broken models, textures and maps print a warning instead of crashing, wherever possible
 
-# Planned
-
-- Documentation
-
-- Continuous improvements in modern mod support
-
-- Testing and optimization for more exotic platforms
-
-- Probably not
-  
-  - Advanced mapping/speedrunning/development features that are not directly related to gameplay (I'm not a mapper, speedrunner or developer)
-
-Contributions of any kind are very welcome. If someone implements their favorite speedrunning cvar or something I'll definitely try to merge it. Issue reports are also greatly appreciated.
-
 # System requirements
 
 Windows (v1.0.3):
