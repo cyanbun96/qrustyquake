@@ -174,7 +174,7 @@ Contributions of any kind are very welcome. If someone implements their favorite
 
 # System requirements
 
-Windows (v1.0.2):
+Windows (v1.0.3):
 
 - Windows XP or higher
 
@@ -182,25 +182,15 @@ Windows (v1.0.2):
 
 - If it can run modern Windows, it can run QrustyQuake
 
-Linux AppImage (v1.0.2):
+Linux AppImage (v1.0.3):
 
-- Ubuntu 22.04, Debian 12, Fedora 36, RHEL/Rocky/Alma 9 or anything newer
+- glibc 2.17 or newer: CentOS/RHEL 7 or anything newer
 
-  - Ubuntu 22.04 needs its updates installed. The original 22.04 release won't start
+- One AppImage per CPU: x86_64, x86 (i686 or newer), AArch64 and 32-bit ARM (ARMv7 with hardware floating point, armhf)
 
-  - Older distros can build from source (see Building)
+- No libraries needed besides glibc and what any desktop has. SDL3 and SDL3_mixer are built in and load the system's video and sound libraries when the game starts. Sound plays through PipeWire, PulseAudio or ALSA
 
-- Any 64-bit x86 CPU
-
-- PipeWire and JACK libraries, even if you use neither for sound
-
-  - Most desktops have them. If the game says "libjack.so.0" or "libpipewire-0.3.so.0" is missing, install:
-
-    - Debian/Ubuntu: `libjack-jackd2-0` and `libpipewire-0.3-0`
-
-    - Fedora/RHEL: `pipewire-jack-audio-connection-kit-libs` and `pipewire-libs`
-
-    - Arch: `pipewire-jack` (or `jack2`) and `libpipewire`
+- Music in OGG, MP3, FLAC or WAV. Opus, MIDI and MOD music need a build from source
 
 - If the AppImage doesn't open, install fuse3 or run it with --appimage-extract-and-run
 
@@ -214,7 +204,7 @@ Linux release AppImage is built with AppImage/build.sh
 
 Use Build_SteamOS.sh for Steam Deck
 
-Build requirements (v1.0.2):
+Build requirements (v1.0.3):
 
 - A C99 compiler. GCC 5 or newer works with the Makefile as is
 
@@ -234,11 +224,13 @@ Build requirements (v1.0.2):
 
 | Platform | CPU | Tested on | Version | Notes |
 |:--|:--|:--|:-:|:--|
-| **Arch Linux** | x86_64 | Hardware | 1.0.2 | The main platform this port is developed on, so the most likely to work. Built with GCC, Clang and TinyCC |
+| **Arch Linux** | x86_64 | Hardware | 1.0.3 | The main platform this port is developed on, so the most likely to work. Built with GCC, Clang and TinyCC |
 | **Ubuntu 14.04** | x86_64 | Docker | 1.0.2 | The oldest distro tested. GCC 4.8, with SDL3 and SDL3_mixer built from source using CMake from cmake.org. See [Building](#building) for the GCC 4.8 make command and the SDL option it needs |
-| **Linux AppImage** | x86_64 | Docker | 1.0.2 | Starts on Ubuntu 22.04, Debian 12, Fedora 36, Rocky 9 and newer. See [System requirements](#system-requirements) |
-| **Linux AppImage** | AArch64 | QEMU (Debian 12) | 1.0.2 | Plays with sound in an emulated VM, too slow there to judge speed. Not tried on real ARM hardware yet |
-| **Ubuntu** | RISC-V | MangoPi MQ Pro | 0.8.1 | `timedemo demo1` at 320x200 with all graphics layers set to 0 gets 17 fps |
+| **Linux AppImage** | x86_64 | Hardware, Docker, QEMU | 1.0.3 | Needs glibc 2.17 or newer, SDL3 and SDL3_mixer are built in. Ran on CentOS 7, Debian 13, a PulseAudio-only Debian 12 and Arch with PipeWire |
+| **Linux AppImage** | i686 | Docker, QEMU | 1.0.3 | Needs glibc 2.17 or newer. Ran on CentOS 7 and Debian 8 (both i386) and a PulseAudio-only Debian 12 with i386 libraries |
+| **Linux AppImage** | AArch64 | QEMU (Debian 12) | 1.0.3 | Plays with sound in an emulated VM, too slow there to judge speed. Also starts on CentOS 7 (glibc 2.17). Not tried on real ARM hardware yet |
+| **Linux AppImage** | ARMv7 (armhf) | QEMU (Debian 12) | 1.0.3 | Plays in the same arm64 VM through its 32-bit ARM support, and starts on CentOS 7 armv7. Not tried on real ARM hardware yet |
+| **Ubuntu** | RISC-V | MangoPi MQ Pro | 1.0.2 | `timedemo demo1` at 320x200 with all graphics layers set to 0 gets 19 fps |
 | **SteamOS** | x86_64 | Steam Deck | 0.8.2 | [`Build_SteamOS.sh`](Build_SteamOS.sh) script by Pup Luka |
 | **FreeBSD** | x86_64 | Hardware | 1.0.2 | Seemingly perfect |
 | **OpenBSD** | x86_64 | Hardware | 1.0.2 | Seemingly perfect |
@@ -247,9 +239,9 @@ Build requirements (v1.0.2):
 | **Windows** | x86_64 | Hardware, VirtualBox | 1.0.2 | Also runs under Wine, and on Android through Winlator: set "DX Wrapper" to "CNC DDraw" if you get a "No outputs found" error |
 | **Windows XP** | i686 | VirtualBox | 1.0.2 | Ran with 64 MB of RAM. Cross-built with MinGW, see [`cmake/README-winxp.md`](cmake/README-winxp.md) |
 | **DOS** | x86 | FreeDOS (QEMU), DOSBox | 1.0.2 | Built with DJGPP by [`dos/build-dos.sh`](dos/build-dos.sh). `timedemo` against QUAKE.EXE 1.06: 920 vs 680 fps in FreeDOS, 95 vs 112 in DOSBox. In DOSBox, sound stutters below about 25 fps and 1024 or 1280 wide modes stay black |
-| **Android APK** | AArch64 | Redmi 9 (LineageOS 20) | 1.0.2 | No built-in touch controls, an external input device is required. Tested with GKME in its "Local (Shizuku)" mode (a virtual on-screen controller). The game data goes in `qrustyquake/id1` in the phone's storage. `timedemo demo1` gets 233 fps at 320x240 |
+| **Android APK** | AArch64 | Redmi 9 (LineageOS 20) | 1.0.2 | No built-in touch controls, an external input device is required. Tested with GKME in its "Local (Shizuku)" mode (a virtual on-screen controller). `timedemo demo1` gets 233 fps at 320x240 |
 | **Android Termux** | AArch64 | Hardware | 1.0.2 | Ran through X11 with touch controls. *Unpleasant*. |
-| **Web (Emscripten)** | WebAssembly | Browsers | 1.0.2 | Dark magic performed by Erysdren, please don't ask me about it. CMakeLists updated by Pup Luka (since commit 5b68511) |
+| **Web (Emscripten)** | WebAssembly | Browsers | 1.0.2 | Originally by Erysdren, CMakeLists updated by Pup Luka (5b68511). Hosted on [qrustyquake.pages.dev](https://qrustyquake.pages.dev/) |
 
 GitHub Actions builds Windows, the Linux AppImages (x86_64, x86, AArch64 and armhf), DOS and the Android APK on every push.
 
