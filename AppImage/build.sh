@@ -47,6 +47,23 @@ case $PLATFORM in
         ;;
 esac
 
+# if upx is passed as second param and host arch is x86_64 or aarch64, compress the static qrustyquake binary. These 2 host archs also generate x86 and armhf binaries thus sufficient. upx itself can process binaries for any arch
+if [ "$2" = "upx" ]; then
+    KERNEL_HOST_ARCH=$(uname -m)
+    case $KERNEL_HOST_ARCH in
+        x86_64)
+            UPX_HOST_ARCH=amd64
+            ;;
+        aarch64)
+            UPX_HOST_ARCH=arm64
+            ;;
+        *)
+            echo "Unsupported upx platform: $KERNEL_HOST_ARCH"
+            exit 1
+            ;;
+    esac
+fi
+
 # Docker 29.4.2's seccomp profile makes socketcall fail with ENOSYS, and
 # Debian 11's i386 glibc opens every socket through it, so downloads
 # fail. 29.4.3 reverted it, but GitHub's runners shipped 29.4.2
@@ -67,28 +84,24 @@ docker run \
 
 BASENAME=$GAME_BIN-$GAME_VERSION-linux-$GAME_ARCH
 
-# if upx is passed as second param and host is x86_64, compress the static qrustyquake binary
-if [ "$2" = "upx" ]; then
+if [ -n "$UPX_HOST_ARCH" ]; then
 
-    if [ "$(uname -m)" = "x86_64" ]; then
-
-        # Download a recent and deterministic version of upx as using recent versions is recommended
-        # The upx'd binary is entirely static but this is compatible with qrustyquake dynamically
-        # linking with just the glibc (so SDL3 can dlopen its deps at runtime)
-        # upx amd4 can compress all architectures
-
-        UPX_VERSION=5.3.1
-        UPX_DIR=upx-$UPX_VERSION-amd64_linux
-
-        if [ ! -d "$UPX_DIR" ]; then
-            UPX_ARCHIVE=$UPX_DIR.tar.xz
-            curl -L -O https://github.com/upx/upx/releases/download/v$UPX_VERSION/$UPX_ARCHIVE
-            tar xf $UPX_ARCHIVE
-            rm $UPX_ARCHIVE
-        fi
-        
-        $UPX_DIR/upx -v $GAME_BIN
+    # Download a recent and deterministic version of upx as using recent versions is recommended
+    # The upx'd binary is entirely static but this is compatible with qrustyquake dynamically
+    # linking with just the glibc (so SDL3 can dlopen its deps at runtime)
+    
+    UPX_VERSION=5.3.1
+    UPX_DIR=upx-$UPX_VERSION-${UPX_HOST_ARCH}_linux
+    
+    if [ ! -d "$UPX_DIR" ]; then
+        UPX_ARCHIVE=$UPX_DIR.tar.xz
+        curl -L -O https://github.com/upx/upx/releases/download/v$UPX_VERSION/$UPX_ARCHIVE
+        tar xf $UPX_ARCHIVE
+        rm $UPX_ARCHIVE
     fi
+    
+    $UPX_DIR/upx -v $GAME_BIN
+
 fi
 
 # give AppImage, static binary archive and standalone static binary a proper name including version and arch
