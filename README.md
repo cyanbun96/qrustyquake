@@ -62,8 +62,8 @@ All of these are drawn by the software renderer inside the 256-color palette, wi
 - Particles: square or round (`r_particlestyle`), scaled (`r_particlescale`) or a fixed size (`r_particlesize`), and translucent (`r_particlealpha`)
 - Strength of the screen flashes for being underwater, taking damage, picking up items and powerups, from 0 to 100: `gl_cshiftpercent`, `gl_cshiftpercent_contents`, `gl_cshiftpercent_damage`, `gl_cshiftpercent_bonus`, `gl_cshiftpercent_powerup`
 - Picture adjustments in the "Palette" menu: brightness, gamma, contrast, saturation, vibrance, hue shift, and red, green and blue levels
-- Custom palettes: `worldpal <palette> <colormap>` for the world and `uipal <palette>` for the menus and HUD. A mod's gfx/custompalette.lmp and gfx/customcolormap.lmp load automatically, and maps can set their own
-- Menus, HUD, console and text are drawn on separate layers, so they keep the standard palette when the world uses a custom one ("Layers")
+- Custom palettes: `worldpal <palette> <colormap>` for the world, menus and HUD, and `uipal <palette>` to give the menus and HUD a palette of their own. A mod's gfx/custompalette.lmp and gfx/customcolormap.lmp load automatically, and maps can set their own
+- Menus, HUD, console and text are drawn on separate layers ("Layers"). Centerprints stay in the standard palette, untouched by screen flashes, gamma and the Palette menu, so a mod's text stays readable when it darkens the screen, as Arcane Dimensions' books do
 - `r_showtris 1` or `2` for a wireframe view
 
 ## Smooth motion

@@ -301,7 +301,7 @@ s32 R_SkyIndexForTexture(texture_t *mt)
 }
 
 void R_InitSky(texture_t *mt)
-{ // A sky texture is 256*128, with the right side being a masked overlay
+{ // A sky texture is 256*128, with the left side being a masked overlay
 	static s32 maxskies;
 	s32 newi = 0;
 	while(newi < r_numskies && strncmp(r_skies[newi].name, mt->name, 16))
