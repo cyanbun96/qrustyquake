@@ -9,6 +9,7 @@ static qpic_t *scr_turtle;
 static u32 clearconsole;
 static bool scr_drawloading;
 static f32 scr_disabled_time;
+static f64 scr_loadstart; // when the load began, 0 between loads
 static c8 scr_centerstring[MAXPRINTMSG]; // center printing
 static f32 scr_centertime_start; // for slow victory printing
 static s32 scr_center_lines;
@@ -316,6 +317,15 @@ void SCR_DrawLoading()
 	drawlayer = lyr_main.value;
 }
 
+static void SCR_DrawDisc()
+{ // id's showed around each file read, which are too quick now to see it,
+  // so it stays up over the plaque or console for the whole load
+	drawlayer = lyr_menu.value;
+	Draw_TransPicScaled(vid.width - draw_disc->width * uiscale, 0,
+			draw_disc, uiscale);
+	drawlayer = lyr_main.value;
+}
+
 void SCR_SetUpToDrawConsole()
 {
 	Con_CheckResize();
@@ -383,7 +393,11 @@ void SCR_ScreenShot_f()
 }
 
 void SCR_BeginLoadingPlaque()
-{
+{ // the reconnect after map, load or connect and a demo's serverinfo call it
+  // again partway through a load: keep the time the load began
+	if(!scr_loadstart || cls.state != ca_connected
+			|| cls.signon == SIGNONS)
+		scr_loadstart = Sys_DoubleTime();
 	S_StopAllSounds();
 	if(cls.state != ca_connected || cls.signon != SIGNONS)
 		return;
@@ -404,7 +418,28 @@ void SCR_BeginLoadingPlaque()
 void SCR_EndLoadingPlaque()
 {
 	scr_disabled_for_loading = 0;
+	scr_loadstart = 0;
 	Con_ClearNotify();
+}
+
+void SCR_MinLoadTime()
+{ // stretch the load to cl_minloadtime seconds as on a slow PC, where the
+  // client's precaching ends, before the player spawns: the plaque or
+  // console stays up, sounds are stopped, music plays on its own thread
+	// 10 s at most, well under SCR_UpdateScreen's 60 s load failed timeout
+	f64 end = scr_loadstart + CLAMP(0, cl_minloadtime.value, 10);
+	if(!scr_loadstart || cls.timedemo)
+		end = 0;
+	scr_loadstart = 0;
+	while(Sys_DoubleTime() < end){
+		SDL_PumpEvents(); // keys wait in the queue, as in DOS
+		CL_KeepaliveMessage(); // as the precaching does
+#ifdef __EMSCRIPTEN__ // SDL_Delay spins without SDL's sleeps, see main
+		emscripten_sleep(10);
+#else
+		SDL_Delay(10);
+#endif
+	}
 }
 
 void SCR_DrawNotifyString()
@@ -522,6 +557,7 @@ void SCR_UpdateScreen() // This is called every frame,
 	}else if(scr_drawloading){
 		SCR_DrawLoading();
 		Sbar_Draw();
+		SCR_DrawDisc();
 	}else if(cl.intermission == 1 && key_dest == key_game){
 		Sbar_IntermissionOverlay();
 	}else if(cl.intermission == 2 && key_dest == key_game){
@@ -541,6 +577,8 @@ void SCR_UpdateScreen() // This is called every frame,
 		M_Draw();
 		SCR_DrawFPS();
 		SCR_DrawSpeed();
+		if(cls.state == ca_connected && cls.signon != SIGNONS)
+			SCR_DrawDisc(); // signing on, over the full console
 	}
 	V_UpdatePalette();
 	VID_Update();

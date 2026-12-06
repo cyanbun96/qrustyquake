@@ -517,6 +517,7 @@ void CL_Init()
 	Cvar_RegisterVariable(&cl_minpitch); //johnfitz -- variable pitch clamp
 	Cvar_RegisterVariable(&cl_startdemos);
 	Cvar_RegisterVariable(&cl_automenu);
+	Cvar_RegisterVariable(&cl_minloadtime);
 	Cmd_AddCommand("entities", CL_PrintEntities_f);
 	Cmd_AddCommand("disconnect", CL_Disconnect_f);
 	Cmd_AddCommand("record", CL_Record_f);

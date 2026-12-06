@@ -17,7 +17,7 @@ Console commands and command-line options are not covered here.
 | QuakeSpasm | QuakeSpasm, including what it took from FitzQuake; Ironwail has these too | 36 |
 | QSS, Ironwail | QuakeSpasm-Spiked and Ironwail | 2 |
 | Ironwail | Ironwail only | 13 |
-| Qrusty | none of WinQuake, QuakeSpasm 0.97, QuakeSpasm-Spiked, Ironwail 0.8.3 and Mark V | 88 |
+| Qrusty | none of WinQuake, QuakeSpasm 0.97, QuakeSpasm-Spiked, Ironwail 0.8.3 and Mark V | 89 |
 
 Where a cvar from another port works differently or has another default, its description says so.
 
@@ -363,6 +363,7 @@ Controllers that SDL recognizes are numbered like an Xbox pad on Linux: buttons 
 | `sv_autosave_interval` | `30` | yes | Modern → Save Interval | Ironwail | Roughly the seconds between autosaves. |
 | `cl_startdemos` | `1` | yes | Modern → Startup Behavior | QuakeSpasm | Plays the demo loop at startup. |
 | `cl_automenu` | `0` | yes | Modern → Startup Behavior | Qrusty | Opens the main menu at startup. The menu sets the pair: Demos is `cl_startdemos 1` and `cl_automenu 0`, Menu is 0 and 1, Console both 0. |
+| `cl_minloadtime` | `0` | yes |  | Qrusty | Makes loading a map, save or demo take at least this many seconds, up to 10, as on the PCs of the time. The loading plaque stays on screen, or the full console where WinQuake shows that instead (new game, `map`, the first demo at startup), with the disc icon in the top right corner. Sound effects stop and music keeps playing. Loads that already take longer aren't lengthened, and `timedemo` never waits. The disc is drawn during every load; at 0 most loads are too quick to see it. |
 
 ## Game rules
 

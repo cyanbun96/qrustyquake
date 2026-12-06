@@ -23,6 +23,7 @@ cvar_t cl_crossy=                                      {"cl_crossy", "0", 1,ZR};
 cvar_t cl_forwardspeed=                         {"cl_forwardspeed","200", 1,ZR};
 cvar_t cl_gun_fovscale=                            {"cl_gun_fovscale","1",1,ZR};
 cvar_t cl_maxpitch=                                 {"cl_maxpitch", "90", 1,ZR};
+cvar_t cl_minloadtime=                              {"cl_minloadtime","0",1,ZR};
 cvar_t cl_minpitch=                                {"cl_minpitch", "-90", 1,ZR};
 cvar_t cl_movespeedkey=                          {"cl_movespeedkey","2.0",0,ZR};
 cvar_t cl_name=                                    {"_cl_name", "player", 1,ZR};
