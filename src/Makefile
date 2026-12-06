@@ -19,7 +19,7 @@ SRCS = cdaudio.c chase.c cl_demo.c cl_input.c cl_main.c cl_parse.c \
 	sbar.c screen.c snd_dma.c snd_mem.c snd_mix.c \
 	snd_sdl.c sv_main.c sv_move.c sv_phys.c sv_user.c \
 	sys_sdl.c vid_sdl.c view.c wad.c world.c \
-	zone.c rgbtoi.c vgatext.c image.c
+	zone.c rgbtoi.c vgatext.c image.c version.c
 
 OBJS := $(SRCS:.c=.o)
 
@@ -67,6 +67,29 @@ all: $(TARGET)
 $(TARGET): $(OBJS)
 	$(CC) $^ $(LDFLAGS) -o $@
 
+# the commit for the version command, asked of git on every build; the
+# header, and so version.o, only change when the commit or its edits do.
+# Untracked files don't count, and neither do the docs
+GIT_TOP = GIT_OPTIONAL_LOCKS=0 git -C ..
+version.o: gen/qq_commit.h
+version.o: CFLAGS += -Igen
+gen/qq_commit.h: FORCE
+	@mkdir -p gen
+	@c= d= m=0; \
+	if [ -e ../.git ] && \
+		c=$$($(GIT_TOP) rev-parse HEAD 2>/dev/null); then \
+		d=$$($(GIT_TOP) describe --tags --match 'v[0-9]*' \
+			2>/dev/null); \
+		s=$$($(GIT_TOP) status --porcelain -uno -- . ':!docs' \
+			':!*.md' 2>/dev/null) && [ -z "$$s" ] || m=1; \
+	fi; \
+	printf '#define QQ_COMMIT "%s"\n#define QQ_DESCRIBE "%s"\n' \
+		"$$c" "$$d" > $@.tmp; \
+	printf '#define QQ_MODIFIED %s\n' $$m >> $@.tmp; \
+	if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
+
+FORCE:
+
 debug:
 	$(MAKE) BUILD_TYPE=debug
 
@@ -81,6 +104,7 @@ release:
 
 clean:
 	rm -f $(OBJS) $(OBJS_DEPS) $(TARGET)
+	rm -rf gen
 
 appimage: appimage-x86_64
 

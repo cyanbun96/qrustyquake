@@ -463,8 +463,12 @@ void Draw_ConsoleBackground(s32 lines)
 	drawlayer = lyr_console.value;
 	c8 ver[100];
 	qpic_t *conback = Draw_CachePic("gfx/conback.lmp");
-	// hack the version number directly into the pic
-	sprintf(ver, "(QrustyQuake) %4.2f", (f32)VERSION);
+	// hack the version number directly into the pic, after the commit it
+	// was built from, + when edited since; right-aligned, so it grows left
+	const c8 *commit = Version_Commit();
+	if(*commit) sprintf(ver, "%.7s%s (QrustyQuake) %4.2f", commit,
+			Version_Modified() ? "+" : "", (f32)VERSION);
+	else sprintf(ver, "(QrustyQuake) %4.2f", (f32)VERSION);
 	s32 scale = conback->width / 320;
 	u8 *dest = conback->data + conback->width*(conback->height-14*scale)
 		+ conback->width - 11*scale - 8*scale * strlen(ver);

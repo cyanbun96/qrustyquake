@@ -54,6 +54,9 @@ patch_appimage_elf_header() {
 
 # build qrustyquake
 
+# git won't read a checkout owned by another user, and the Makefile asks it
+# for the commit, for the version command; the setting dies with the container
+git config --global --add safe.directory "$(pwd)" || :
 cd src
 make clean
 

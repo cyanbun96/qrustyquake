@@ -102,6 +102,19 @@ endif()
 target_sources(qrustyquake PRIVATE ${QRUSTYQUAKE_SOURCES})
 
 target_include_directories(qrustyquake PRIVATE "${PROJECT_SOURCE_DIR}/src/")
+
+# the commit for the version command, asked of git on every build rather
+# than at configure time, so it can't go stale; see cmake/commit.cmake
+find_package(Git QUIET)
+add_custom_target(qrustyquake_commit
+	COMMAND ${CMAKE_COMMAND} -DSRC=${PROJECT_SOURCE_DIR}
+		-DOUT=${PROJECT_BINARY_DIR}/gen/qq_commit.h
+		-DGIT=${GIT_EXECUTABLE}
+		-P ${PROJECT_SOURCE_DIR}/cmake/commit.cmake
+	BYPRODUCTS ${PROJECT_BINARY_DIR}/gen/qq_commit.h
+	VERBATIM)
+add_dependencies(qrustyquake qrustyquake_commit)
+target_include_directories(qrustyquake PRIVATE "${PROJECT_BINARY_DIR}/gen")
 target_compile_definitions(qrustyquake PRIVATE AVAIL_SDL3MIXER)
 target_link_libraries(qrustyquake PRIVATE SDL3::SDL3 SDL3_mixer::SDL3_mixer $<TARGET_NAME_IF_EXISTS:Math::Math>)
 

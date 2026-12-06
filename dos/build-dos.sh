@@ -116,6 +116,7 @@ if [ -n "$ref" ]; then
 	commit=$(git -C "$repo" rev-parse -q --verify "$ref^{commit}") ||
 		die "no commit $ref in $repo"
 	what="commit $commit"
+	QQ_COMMIT=$commit QQ_MODIFIED=0
 else # nothing when it's unchanged; the identity is for CI's checkouts
 	commit=$(git -C "$repo" -c user.name=build-dos.sh \
 		-c user.email=build-dos.sh@localhost stash create) ||
@@ -128,6 +129,9 @@ else # nothing when it's unchanged; the identity is for CI's checkouts
 		what="working tree: commit $commit, unchanged"
 	fi
 	ref="the working tree"
+	QQ_COMMIT=$head QQ_MODIFIED=0 # the edits cmake/commit.cmake counts
+	[ -z "$(git -C "$repo" status --porcelain -uno -- . ':!docs' \
+		':!*.md')" ] || QQ_MODIFIED=1
 fi
 git -C "$repo" show "$commit:src/sys_sdl.c" | grep -q SDL_PLATFORM_DOS ||
 	die "$ref has no DOS support"
@@ -175,7 +179,10 @@ checkout $MIX_URL refs/tags/release-$mixver "$work/SDL_mixer"
 PATH=$work/djgpp/bin:$PATH
 SOURCE_DATE_EPOCH=$(git -C "$repo" log -1 --format=%ct "$commit")
 CFLAGS="-DSDL_DISABLE_SSE -ffile-prefix-map=$work=/qq-dos"
-export PATH SOURCE_DATE_EPOCH CFLAGS
+# the archive has no .git for the version command's commit, so hand it over
+QQ_DESCRIBE=$(git -C "$repo" describe --tags --match 'v[0-9]*' \
+	"$QQ_COMMIT" 2>/dev/null) || QQ_DESCRIBE=
+export PATH SOURCE_DATE_EPOCH CFLAGS QQ_COMMIT QQ_DESCRIBE QQ_MODIFIED
 tc=$work/SDL/build-scripts/i586-pc-msdosdjgpp.cmake
 rm -rf "$work/build"
 cmake -S "$work/qrustyquake" -B "$work/build" -G "Unix Makefiles" \

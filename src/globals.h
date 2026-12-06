@@ -149,6 +149,9 @@ void Sys_Error(const c8 *error, ...);
 void Sys_Printf(const c8 *fmt, ...);
 void Sys_Quit();
 f64 Sys_DoubleTime();
+const c8 *Version_Commit();                                         // version.c
+bool Version_Modified();
+void Version_Print();
 s32 Loop_Init();                                                   // net_loop.h
 void Loop_Listen(bool state);
 void Loop_SearchForHosts(bool xmit);
