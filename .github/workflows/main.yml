@@ -44,6 +44,12 @@ jobs:
         with:
           fetch-depth: 0 # tags too, for git describe in the version command
 
+      # the job runs as root and the checkout belongs to the runner's user,
+      # so git refuses it once actions/checkout is done; the build asks git
+      # for the commit, for the version command
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Configure
         run: >
           cmake -B bxp -DCMAKE_TOOLCHAIN_FILE=cmake/winxp-i686-mingw.cmake
