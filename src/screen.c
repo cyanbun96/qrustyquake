@@ -445,6 +445,8 @@ s32 SCR_ModalMessage(c8 *text, s32 adj) // Displays a text string in the center
 	// single press
 	s32 pressedEnter = adj;
 	s32 pressedM1 = adj;
+	bool olddisabled = scr_disabled_for_loading; // a Con_Printf from the
+	scr_disabled_for_loading = 1; // input would redraw without the dialog
 	do{
 		key_lastpress = 0;
 		key_count = -1; // wait for a key down and up
@@ -457,6 +459,7 @@ s32 SCR_ModalMessage(c8 *text, s32 adj) // Displays a text string in the center
 	}while(key_lastpress != 'y' && key_lastpress != 'n'
 		&& key_lastpress != K_ESCAPE && pressedEnter < 3 && pressedM1<3
 		&& !(key_lastpress == K_MOUSE2 && ui_mouse.value));
+	scr_disabled_for_loading = olddisabled;
 	SCR_UpdateScreen();
 	return key_lastpress == 'y' || key_lastpress == K_ENTER
 		|| (key_lastpress == K_MOUSE1 && ui_mouse.value);

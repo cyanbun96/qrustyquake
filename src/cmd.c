@@ -413,13 +413,13 @@ void Cmd_ListCompletions(const c8 *text)
 		if(!len || !strncmp(text, cvar->name, len))
 			++tot;
 	if(tot <= 1) return;
-	Con_Printf("\n");
+	Con_SafePrintf("\n");
 	for(cmd_function_t *cmd = cmd_functions; cmd; cmd = cmd->next)
 		if(!len || !strncmp(text, cmd->name, len))
-			Con_Printf("(cmd) %s\n", cmd->name);
+			Con_SafePrintf("(cmd) %s\n", cmd->name);
 	for(cvar_t *cvar = cvar_vars; cvar; cvar = cvar->next)
 		if(!len || !strncmp(text, cvar->name, len))
-			Con_Printf("(var) %s\n", cvar->name);
+			Con_SafePrintf("(var) %s\n", cvar->name);
 }
 
 bool Cmd_Exists(const c8 *cmd_name)

@@ -1166,6 +1166,8 @@ Con_Printf("You must have the registered version to use modified games\n");
 		}
 	}
 	com_modified = 1;
+	bool olddisabled = scr_disabled_for_loading; // so Con_Printfs don't
+	scr_disabled_for_loading = 1; // draw with the old gfx.wad freed
 	CL_Disconnect(); // Kill the server
 	Host_ShutdownServer(1);
 	CL_FreeState(); // the old CSQC would draw pics from the old gfx.wad
@@ -1231,6 +1233,7 @@ Con_Printf("You must have the registered version to use modified games\n");
 	}
 	ExtraMaps_NewGame();
 	LOC_Init();
+	scr_disabled_for_loading = olddisabled;
 	Con_Printf("\"game\" changed to \"%s\"\n", COM_SkipPath(com_gamedir));
 	Cbuf_AddText("unaliasall\n"); // the old game's aliases go too
 	Cbuf_AddText("exec quake.rc\n");

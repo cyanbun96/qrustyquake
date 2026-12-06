@@ -743,12 +743,13 @@ void VID_Update()
 				SDL_BlitSurfaceScaled(screentop, &blitRect,
 					argbbuffer, &dst, scalemode);
 		}
-		if(scrshot_name[0]){ // the pixels are only valid while locked
+		if(scrshot_name[0]){ // the pixels are only valid while locked,
+			// and a redraw from the message would lock it again
 			if(!SDL_SaveBMP(argbbuffer, scrshot_name))
-				Con_Printf("Screenshot: couldn't save %s: %s\n",
-						scrshot_name, SDL_GetError());
+				Con_SafePrintf("Screenshot: couldn't save %s: "
+					"%s\n", scrshot_name, SDL_GetError());
 			else
-				Con_Printf("Wrote %s\n", scrshot_name);
+				Con_SafePrintf("Wrote %s\n", scrshot_name);
 			memset(scrshot_name, 0, sizeof(scrshot_name));
 		}
 		SDL_UnlockTexture(texture);
@@ -832,6 +833,8 @@ void VID_SetMode(s32 modenum, s32 custw, s32 custh, s32 custwinm)
 	R_ThreadsIdle(); // the bands are cut for the old size
 	if(modenum == vid_modenum && (!custw || !custh))
 		return;
+	bool olddisabled = scr_disabled_for_loading; // so Con_Printfs don't
+	scr_disabled_for_loading = 1; // draw a half-made mode
 	u32 oldw = vid.width, oldh = vid.height;
 	if(custw && custh){
 		vid.width = custw;
@@ -897,6 +900,7 @@ void VID_SetMode(s32 modenum, s32 custw, s32 custh, s32 custwinm)
 		aspectr.value = 0; // follow the new shape
 	VID_CalcScreenDimensions(0);
 	Cvar_SetROM("vid_mode", va("%d", vid_modenum));
+	scr_disabled_for_loading = olddisabled;
 	if(vid_testingmode) return; // the config keeps the mode to return to
 	Cvar_SetValue("vid_cwidth", (f32)custw);
 	Cvar_SetValue("vid_cheight", (f32)custh);

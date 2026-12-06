@@ -272,6 +272,13 @@ void Con_Printf(const c8 *fmt, ...)
 	if(!con_initialized || cls.state == ca_dedicated)
 		return;
 	Con_Print(msg); // write it to the scrollable buffer
+	static bool inupdate; // update the screen if the console is displayed,
+	if(cls.signon != SIGNONS && !scr_disabled_for_loading && !qcvm
+			&& !inupdate){ // as WinQuake did, but never from QC
+		inupdate = 1;
+		SCR_UpdateScreen();
+		inupdate = 0;
+	}
 }
 
 void Con_DPrintf(c8 *fmt, ...)

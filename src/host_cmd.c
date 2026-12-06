@@ -1242,24 +1242,25 @@ void Host_Maps_f()
 	s32 tot = 0;
 	c8 padchar = (c8)('.' | 0x80);
 	c8 padchar2 = (c8)('-' | 0x80);
-	Con_Printf("%s\n", RightPad("id1", 32, padchar2));
+	Con_SafePrintf("%s\n", RightPad("id1", 32, padchar2));
 	for(filelist_item_t *level = extralevels; level; level = level->next){
-		Con_Printf("   %s%c%s\n", RightPad(level->name,
+		Con_SafePrintf("   %s%c%s\n", RightPad(level->name,
 			maxlevelnamelen, padchar), padchar, level->desc);
 		++tot;
 	}
 	if(!strncmp("id1", COM_SkipPath(com_gamedir), 4))
 		goto host_maps_f_fin;
-	Con_Printf("%s\n", RightPad(COM_SkipPath(com_gamedir), 32, padchar2));
+	Con_SafePrintf("%s\n",
+		RightPad(COM_SkipPath(com_gamedir), 32, padchar2));
 	for(filelist_item_t *level=extralevels_mod; level; level = level->next){
-		Con_Printf("   %s%c%s\n", RightPad(level->name,
+		Con_SafePrintf("   %s%c%s\n", RightPad(level->name,
 			maxlevelnamelen, padchar), padchar, level->desc);
 		++tot;
 	}
 host_maps_f_fin:
-	if(tot>1) Con_Printf("%i maps\n", tot);
-	else if(tot) Con_Printf("1 map\n");
-	else Con_Printf("no maps found\n");
+	if(tot>1) Con_SafePrintf("%i maps\n", tot);
+	else if(tot) Con_SafePrintf("1 map\n");
+	else Con_SafePrintf("no maps found\n");
 }
 
 void Modlist_Add(const c8 *name, const c8 *desc)
@@ -1347,11 +1348,11 @@ void Host_Mods_f()
 	filelist_item_t *mod;
 	s32 i;
 	for(mod = modlist, i = 0; mod; mod = mod->next, i++)
-		Con_Printf("   %s%c%s\n", RightPad(mod->name,
+		Con_SafePrintf("   %s%c%s\n", RightPad(mod->name,
 			maxmodnamelen, padchar), padchar, mod->desc);
-	if(i == 1) Con_Printf("1 mod\n");
-	else if(i) Con_Printf("%i mods\n", i);
-	else Con_Printf("no mods found\n");
+	if(i == 1) Con_SafePrintf("1 mod\n");
+	else if(i) Con_SafePrintf("%i mods\n", i);
+	else Con_SafePrintf("no mods found\n");
 }
 
 void Cmd_Resurrect_f()

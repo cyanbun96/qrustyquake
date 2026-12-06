@@ -1088,11 +1088,13 @@ void Sbar_CSQCHUD()
 
 void Sbar_Draw()
 {
+	if(scr_con_current == HH)
+		return; // console is full screen
 	if(cl.qcvm.extfuncs.CSQC_DrawHud && !cl_nocsqc.value && !qcvm){
 		Sbar_CSQCHUD();
 		return;
 	}
-	if(scr_con_current == HH || !(scr_hudstyle.value || sb_lines)
+	if(!(scr_hudstyle.value || sb_lines)
 		|| (sb_updates >= vid.numpages && !scr_hudstyle.value)
 		|| cl.intermission)
 		return;
