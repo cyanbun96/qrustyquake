@@ -76,6 +76,14 @@ jobs:
           path: AppImage/qrustyquake*.AppImage
           if-no-files-found: error
 
+      - name: Upload static binary
+        # the tarball keeps the executable bit, artifact zips drop it
+        uses: actions/upload-artifact@v7
+        with:
+          name: qrustyquake-linux-static
+          path: AppImage/qrustyquake*-static.tar.gz
+          if-no-files-found: error
+
   linux-appimage-aarch64:
     runs-on: ubuntu-24.04-arm
 
@@ -92,6 +100,13 @@ jobs:
         with:
           name: qrustyquake-linux-aarch64
           path: AppImage/qrustyquake*.AppImage
+          if-no-files-found: error
+
+      - name: Upload static binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: qrustyquake-linux-aarch64-static
+          path: AppImage/qrustyquake*-static.tar.gz
           if-no-files-found: error
 
   linux-appimage-x86:
@@ -112,6 +127,13 @@ jobs:
           path: AppImage/qrustyquake*.AppImage
           if-no-files-found: error
 
+      - name: Upload static binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: qrustyquake-linux-x86-static
+          path: AppImage/qrustyquake*-static.tar.gz
+          if-no-files-found: error
+
   linux-appimage-armhf:
     runs-on: ubuntu-24.04-arm
 
@@ -128,6 +150,13 @@ jobs:
         with:
           name: qrustyquake-linux-armhf
           path: AppImage/qrustyquake*.AppImage
+          if-no-files-found: error
+
+      - name: Upload static binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: qrustyquake-linux-armhf-static
+          path: AppImage/qrustyquake*-static.tar.gz
           if-no-files-found: error
 
   dos:
