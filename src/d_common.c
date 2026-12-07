@@ -189,8 +189,10 @@ void Draw_Character_Ex(f32 *pos, f32 *sz, s32 num, f32 *color, f32 alpha)
 	}
 }
 
-void Draw_CharacterScaled(s32 x, s32 y, s32 num, s32 scale, s32 effect)
-{ // Draws one 8*8 graphics character with 0 being transparent.
+Q_SIL void Draw_CharTint(s32 x, s32 y, s32 num, s32 scale, s32 effect,
+		u8 tint)
+{ // Draws one 8*8 graphics character with 0 being transparent, its
+  // colours moved along the palette by tint unless it waves.
   // It can be clipped to the top of the screen to allow the console
   // to be smoothly scrolled off.
 	num &= 255;
@@ -249,11 +251,16 @@ void Draw_CharacterScaled(s32 x, s32 y, s32 num, s32 scale, s32 effect)
 				for(s32 j = 0; j < scale; ++j)
 				for(s32 i = 0; i < 8; ++i)
 					if(source[i])
-						dest[i * scale + j] = source[i];
+						dest[i*scale+j]=source[i]+tint;
 			dest += vid.width;
 		}
 		source += 128;
 	}
+}
+
+void Draw_CharacterScaled(s32 x, s32 y, s32 num, s32 scale, s32 effect)
+{
+	Draw_CharTint(x, y, num, scale, effect, 0);
 }
 
 void Draw_StringScaled(s32 x, s32 y, c8 *str, s32 scale)
@@ -441,42 +448,13 @@ void Draw_Pic_Ex(f32 *pos, f32 *sz, qpic_t *pic, f32 *srcpos, f32 *srcsz,
 	}
 }
 
-void Draw_CharToConbackScaled(s32 num, u8 *dest, s32 scale, s32 width)
-{
-	s32 row = num >> 4;
-	s32 col = num & 15;
-	u8 *source = draw_chars + (row << 10) + (col << 3);
-	s32 drawline = 8;
-	while(drawline--){
-		for(s32 x = 0; x < 8*scale; x++)
-			if(source[x/scale])
-				for(s32 s = 0; s < scale; s++)
-					dest[x+s*width] = 0x60+source[x/scale];
-		source += 128;
-		dest += width*scale;
-	}
-}
-
 void Draw_ConsoleBackground(s32 lines)
 {
 	s32 olddrawlayer = drawlayer;
 	drawlayer = lyr_console.value;
-	c8 ver[100];
 	qpic_t *conback = Draw_CachePic("gfx/conback.lmp");
-	// hack the version number directly into the pic, after the commit it
-	// was built from, + when edited since; right-aligned, so it grows left
-	const c8 *commit = Version_Commit();
-	if(*commit) sprintf(ver, "%.7s%s (QrustyQuake) %4.2f", commit,
-			Version_Modified() ? "+" : "", (f32)VERSION);
-	else sprintf(ver, "(QrustyQuake) %4.2f", (f32)VERSION);
-	s32 scale = conback->width / 320;
-	u8 *dest = conback->data + conback->width*(conback->height-14*scale)
-		+ conback->width - 11*scale - 8*scale * strlen(ver);
-	for(u64 x = 0; x < strlen(ver); x++)
-		Draw_CharToConbackScaled(ver[x], dest + x * 8 * scale, scale,
-								conback->width);
 	Draw_MarkRows(0, lines);
-	dest = (u8*)scrbuffs[drawlayer]->pixels; // draw the pic
+	u8 *dest = (u8*)scrbuffs[drawlayer]->pixels; // draw the pic
 	for(s32 y = 0; y < lines; y++, dest += vid.width){
 		s32 v = (vid.height-lines+y)*conback->height/vid.height;
 		u8 *src = conback->data + v * conback->width;
@@ -488,6 +466,54 @@ void Draw_ConsoleBackground(s32 lines)
 			for(u32 x = 0; x < vid.width; x++, f += fstep)
 				dest[x] = src[f >> 16];
 		}
+	}
+	// the version number, after the commit it was built from, + when
+	// edited since, right-aligned in the slot under the logo
+	c8 ver[100];
+	const c8 *commit = Version_Commit();
+	if(*commit) sprintf(ver, "%.7s%s (QrustyQuake) %4.2f", commit,
+			Version_Modified() ? "+" : "", (f32)VERSION);
+	else sprintf(ver, "(QrustyQuake) %4.2f", (f32)VERSION);
+	s32 len = strlen(ver);
+	s32 cw = conback->width, ch = conback->height;
+	s32 vw = vid.width, vh = vid.height;
+	if(cw >= 320 && 4*cw >= 5*ch && cw <= 2*ch // both 5:4 to 2:1
+			&& 4*vw >= 5*vh && vw <= 2*vh){
+		// WinQuake hacked it into the pic, so it stretched with it;
+		// this draws the same, but leaves the pic alone
+		s32 s = cw / 320, w = 8 * s * len;
+		s32 tx = cw - 11*s - w, ty = ch - 14*s; // in the pic
+		s32 fstep = cw * 0x10000 / vw; // the pic's own steps
+		dest = (u8*)scrbuffs[drawlayer]->pixels;
+		for(s32 y = 0; y < lines; y++, dest += vw){
+			s32 v = (vh - lines + y) * ch / vh - ty;
+			if(v < 0 || v >= 8 * s) continue;
+			for(s32 x = tx * vw / cw; x < vw; x++){
+				s32 u = (s32)((s64)x * fstep >> 16) - tx;
+				if(u >= w) break;
+				if(u < 0) continue;
+				u8 c = ver[u / (8 * s)];
+				u8 p = draw_chars[c / 16 * 1024 + c % 16 * 8
+						+ v / s * 128 + u / s % 8];
+				if(p) dest[x] = 0x60 + p;
+			}
+		}
+	}else{ // ultrawide, portrait or an odd pic, where that would smear:
+		// square pixels at the whole scale nearest the pic's, by the
+		// smaller axis so it can't blow up past the slot
+		s32 s = cw/320 < ch/200 ? cw/320 : ch/200; // the pic's own
+		if(s < 1) s = 1;
+		s32 kx = (2*s*vw + cw) / (2*cw), ky = (2*s*vh + ch) / (2*ch);
+		s32 k = kx < ky ? kx : ky; // and on screen
+		if(k < 1) k = 1;
+		s32 h = 8 * k;
+		s32 top = (ch - 14*s) * vh / ch, bot = (ch - 6*s) * vh / ch;
+		s32 y = (top + bot - h) / 2 + lines - vh; // centred
+		if(y > lines - h) y = lines - h;
+		s32 x = (cw - 11*s) * vw / cw - len * h; // so it grows left,
+		for(c8 *c = ver; *c; c++, x += h) // and what doesn't fit
+			if(x >= 0) // drops off the left
+				Draw_CharTint(x, y, *c, k, 0, 0x60);
 	}
 	drawlayer = olddrawlayer;
 }
