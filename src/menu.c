@@ -419,6 +419,16 @@ void M_Menu_Main_f()
 	m_entersound = 1;
 }
 
+void M_QuakeRCRan()
+{ // Mods' quake.rc open the menu before or after stuffcmds, also over a
+  // demo or game the command line started. Only the demo loop's demo
+  // stays under it; that had counted demonum up when the menu opened
+	if(key_dest != key_menu || cls.state != ca_connected
+			|| m_save_demonum > 0) return;
+	key_dest = key_game; // demonum stays -1, no loop to go back to
+	m_state = m_none;
+}
+
 void M_Main_Draw()
 {
 	M_DrawTransPic(16, 4, Draw_CachePic("gfx/qplaque.lmp"));

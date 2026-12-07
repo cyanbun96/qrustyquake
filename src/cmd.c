@@ -15,6 +15,7 @@ static c8 *cmd_argv[MAX_ARGS];
 static c8 *cmd_args = NULL;
 static cmdalias_t *cmd_alias; 
 static bool cmd_wait;
+static bool cmd_quakerc; // exec'd, and what it queued hasn't all run
 static sizebuf_t cmd_text;
 static cmd_function_t *cmd_functions; // possible commands to execute
 
@@ -24,6 +25,14 @@ static cmd_function_t *cmd_functions; // possible commands to execute
 void Cmd_Wait_f(){ cmd_wait = 1; }
 void Cbuf_Init(){ SZ_Alloc(&cmd_text, 1<<18); }
 void Cbuf_Waited(){ cmd_wait = 0; } // Spike: for renderer/server isolation
+
+bool Cbuf_RanQuakeRC()
+{ // 1 once, when quake.rc and the commands it stuffed have all run
+	if(!cmd_quakerc || cmd_text.cursize) return 0;
+	cmd_quakerc = 0;
+	return 1;
+}
+
 s32 Cmd_Argc(){ return cmd_argc; }
 c8 *Cmd_Args(){ return cmd_args; }
 c8 *Cmd_Argv(s32 arg)
@@ -144,6 +153,7 @@ void Cmd_Exec_f()
 	// automatic value for whatever resolution it was saved at
 	if(!strcmp(Cmd_Argv(1), "config.cfg") && cls.state != ca_dedicated)
 		Cbuf_InsertText("vid_autouiscale");
+	cmd_quakerc |= !strcmp(Cmd_Argv(1), "quake.rc"); // startup or "game"
 	Cbuf_InsertText(f);
 	Hunk_FreeToLowMark(mark);
 }

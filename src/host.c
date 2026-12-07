@@ -494,6 +494,7 @@ void _Host_Frame(f32 time)
 		accumtime = CLAMP(0.0, accumtime + host_frametime, 0.2);
 	Sys_SendKeyEvents(); // get new key events
 	Cbuf_Execute(); // process console commands
+	if(Cbuf_RanQuakeRC()) M_QuakeRCRan();
 	NET_Poll();
 	if(cl.sendprespawn){
 		CL_LoadCSProgs();

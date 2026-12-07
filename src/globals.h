@@ -114,6 +114,7 @@ void M_Init();                                                         // menu.h
 void M_Keydown(s32 key);
 void M_Draw();
 void M_ToggleMenu_f();
+void M_QuakeRCRan();
 void M_MouseCursor(s32 x, s32 y);
 s32 vgatext_main(SDL_Window *window, Uint16 *screen);               // vgatext.h
 void V_Init();                                                         // view.h
@@ -460,6 +461,7 @@ void Cbuf_AddText(const c8 *text);
 void Cbuf_AddTextLen (const c8 *text, s32 l);
 void Cbuf_InsertText(c8 *text);
 void Cbuf_Execute();
+bool Cbuf_RanQuakeRC();
 cmd_function_t *Cmd_AddCommand2(const c8 *cmd_name, xcommand_t function,
 		cmd_source_t srctype);
 bool Cmd_Exists(const c8 *cmd_name);
