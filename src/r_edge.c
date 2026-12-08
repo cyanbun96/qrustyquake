@@ -1067,7 +1067,8 @@ static void R_BandCarry(scratch_t *x, const scanband_t *b)
 		c->s0 = s0;
 		c->s1 = s1;
 	}
-	qsort(x->sort, n, sizeof(*x->sort), R_CarryCmp);
+	if(n > 1) // with no carry, sort was never grown and is NULL
+		qsort(x->sort, n, sizeof(*x->sort), R_CarryCmp);
 	edge_t *prev = &sc->head;
 	for(s64 i = 0; i < n; i++){
 		const carrysort_t *c = &x->sort[i];
