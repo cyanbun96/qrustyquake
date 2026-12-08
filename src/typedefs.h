@@ -749,7 +749,7 @@ typedef struct {
 	s32 first_statement; // negative numbers are builtins
 	s32 parm_start;
 	s32 locals; // total ints of parms + locals
-	s32 profile; // runtime
+	u32 profile; // runtime, wraps in a long game
 	s32 s_name;
 	s32 s_file; // source file defined in
 	s32 numparms;

@@ -96,7 +96,7 @@ void PR_Profile_f()
 	s32 num = 0;
 	dfunction_t *best;
 	do{
-		s32 pmax = 0;
+		u32 pmax = 0;
 		best = NULL;
 		for(s32 i = 0; i < qcvm->progs->numfunctions; i++){
 			dfunction_t *f = &qcvm->functions[i];
@@ -107,7 +107,7 @@ void PR_Profile_f()
 		}
 		if(best){
 			if(num < 10)
-				Con_Printf("%7i %s\n", best->profile,
+				Con_Printf("%7u %s\n", best->profile,
 						PR_GetString(best->s_name));
 			num++;
 			best->profile = 0;
