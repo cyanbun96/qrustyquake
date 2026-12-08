@@ -404,6 +404,8 @@ static u8 blend4_u8(f32 alpha, f32 beta, u8 a, u8 b, u8 c, u8 d)
 
 static void bilinear_u8(u8 *in, u8 *out, s32 w, s32 h, s32 new_w, s32 new_h)
 { // qremip by erysdren (it/its), originally cc0 or public domain
+	if(cls.state == ca_dedicated)
+		return; // never drawn, and there's no palette to blend in
 	f32 xscale = (f32)w / (f32)new_w; // get x and y scale
 	f32 yscale = (f32)h / (f32)new_h;
 	for(s32 y = 0; y < new_h; y++){ // loop over all pixels in the new mip
