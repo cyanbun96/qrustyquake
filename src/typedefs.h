@@ -1313,6 +1313,7 @@ typedef struct client_s {
 	bool spawned; // 0 = don't send datagrams
 	enum sendsignon_e sendsignon; // only valid before spawned
 	s32 signonidx;
+	s32 signon; // the last svc_signonnum sent on this level
 	f64 last_message; // reliable messages must be sent periodically
 	struct qsocket_s *netconnection; // communications handle
 	usercmd_t cmd; // movement

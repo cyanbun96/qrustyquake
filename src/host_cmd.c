@@ -759,6 +759,9 @@ static void Host_Spawn_f()
 		Con_Printf("Spawn not valid -- already spawned\n");
 		return;
 	}
+	// sent for the level before, when the client hadn't yet heard of a
+	// changelevel: this level would spawn it before its signon buffers
+	if(host_client->signon != 2) return;
 	// run the entrance script
 	if(sv.loadgame){// loaded games are fully inited already
 		// if this is the last client to be connected, unpause
@@ -835,6 +838,7 @@ static void Host_Spawn_f()
 	SV_WriteClientdataToMessage(sv_player, &host_client->message);
 	MSG_WriteByte(&host_client->message, svc_signonnum);
 	MSG_WriteByte(&host_client->message, 3);
+	host_client->signon = 3;
 	host_client->sendsignon = PRESPAWN_FLUSH;
 }
 
@@ -844,6 +848,9 @@ void Host_Begin_f()
 		Con_Printf("begin is not valid from the console\n");
 		return;
 	}
+	// a stale begin, as in Host_Spawn_f, would send this level's
+	// datagrams to a client that has parsed none of its signon
+	if(host_client->signon != 3) return;
 	host_client->spawned = 1;
 }
 

@@ -271,6 +271,7 @@ void SV_SendServerinfo(client_t *client)
 	MSG_WriteShort(&client->message, NUM_FOR_EDICT(client->edict));
 	MSG_WriteByte(&client->message, svc_signonnum);
 	MSG_WriteByte(&client->message, 1);
+	client->signon = 1;
 	client->sendsignon = PRESPAWN_FLUSH;
 	client->spawned = 0; // need prespawn, spawn, etc
 }
@@ -752,6 +753,7 @@ void SV_SendClientMessages()
 					MSG_WriteByte(&host_client->message,
 							svc_signonnum);
 					MSG_WriteByte(&host_client->message, 2);
+					host_client->signon = 2;
 					host_client->sendsignon=PRESPAWN_FLUSH;
 				}
 			}
