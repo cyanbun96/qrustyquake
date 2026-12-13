@@ -166,10 +166,11 @@ void V_ParseDamage()
 }
 
 void V_cshift_f()
-{
-	cshift_empty.destcolor[0] = atoi(Cmd_Argv(1));
-	cshift_empty.destcolor[1] = atoi(Cmd_Argv(2));
-	cshift_empty.destcolor[2] = atoi(Cmd_Argv(3));
+{ // mods stuff this; V_ModifyPalette needs colours in 0-255
+	for(s32 i = 0; i < 3; i++){
+		s32 c = atoi(Cmd_Argv(i + 1));
+		cshift_empty.destcolor[i] = CLAMP(0, c, 255);
+	}
 	cshift_empty.percent = atoi(Cmd_Argv(4));
 }
 
@@ -306,8 +307,11 @@ void V_ModifyPalette(u8 *basepal, u8 *newpal)
 				&gl_cshiftpercent_damage,
 				&gl_cshiftpercent_bonus,
 				&gl_cshiftpercent_powerup};
-			s32 p = (cl.cshifts[j].percent *
+			f32 f = (cl.cshifts[j].percent *
 				gl_cshiftpercent.value*pct[j]->value)/10000;
+			// past 0-256 the mix leaves 0-255 and gammatable,
+			// e.g. a mod's v_cshift fade gone negative; NaN is 0
+			s32 p = f > 0 ? f < 256 ? f : 256 : 0;
 			r += (p*(cl.cshifts[j].destcolor[0]-r))>>8;
 			g += (p*(cl.cshifts[j].destcolor[1]-g))>>8;
 			b += (p*(cl.cshifts[j].destcolor[2]-b))>>8;
