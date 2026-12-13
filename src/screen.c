@@ -120,9 +120,16 @@ static void SCR_CalcRefdef() // Must be called whenever vid changes
 		Cvar_Set("fov", "10");
 	if(scr_fov.value > 170)
 		Cvar_Set("fov", "170");
-	r_refdef.fov_x = scr_fov.value;
+	if(scr_zoomfov.value < 10)
+		Cvar_Set("zoom_fov", "10");
+	if(scr_zoomfov.value > 170)
+		Cvar_Set("zoom_fov", "170");
+	f32 zoom = cl.zoom * cl.zoom * (3 - 2 * cl.zoom); // smoothstep
+	r_refdef.basefov = scr_fov.value +
+		(scr_zoomfov.value - scr_fov.value) * zoom;
+	r_refdef.fov_x = r_refdef.basefov;
 	if(r_fovmode.value == 1) // fov is for 4:3, widen it like modern ports
-		r_refdef.fov_x = atan(tan(scr_fov.value / 360 * M_PI) *
+		r_refdef.fov_x = atan(tan(r_refdef.basefov / 360 * M_PI) *
 			(f32)vid.width / vid.height * 0.75) * 360 / M_PI;
 	f32 size = cl.intermission ? 120 : scr_viewsize.value;
 	if(size >= 120 || hudstyle != HUD_CLASSIC ||
@@ -158,6 +165,24 @@ void SCR_SizeDown_f() // Keybinding command
 	vid.recalc_refdef = 1;
 }
 
+static void SCR_ToggleZoom_f()
+{ // reverses a zoom under way, else goes to the end it's further from
+	if(cl.zoomdir) cl.zoomdir = -cl.zoomdir;
+	else cl.zoomdir = cl.zoom > 0.5 ? -1 : 1;
+}
+
+static void SCR_ZoomDown_f() { cl.zoomdir = 1; }
+static void SCR_ZoomUp_f() { cl.zoomdir = -1; }
+
+void SCR_UpdateZoom()
+{ // zoom_speed is the whole way per second, 0 or less is instant
+	if(!cl.zoomdir) return;
+	f32 step = scr_zoomspeed.value <= 0 ? 1 :
+		scr_zoomspeed.value * (cl.time - cl.oldtime);
+	cl.zoom = CLAMP(0, cl.zoom + cl.zoomdir * step, 1);
+	if(cl.zoom == 0 || cl.zoom == 1) cl.zoomdir = 0;
+}
+
 void SCR_Init()
 {
 	scr_ram = Draw_PicFromWad("ram");
@@ -184,6 +209,11 @@ void SCR_Init()
 	Cmd_AddCommand("screenshot", SCR_ScreenShot_f);
 	Cmd_AddCommand("sizeup", SCR_SizeUp_f);
 	Cmd_AddCommand("sizedown", SCR_SizeDown_f);
+	Cvar_RegisterVariable(&scr_zoomfov);
+	Cvar_RegisterVariable(&scr_zoomspeed);
+	Cmd_AddCommand("togglezoom", SCR_ToggleZoom_f);
+	Cmd_AddCommand("+zoom", SCR_ZoomDown_f);
+	Cmd_AddCommand("-zoom", SCR_ZoomUp_f);
 	scr_initialized = 1;
 }
 
@@ -530,9 +560,12 @@ void SCR_UpdateScreen() // This is called every frame,
 		oldscr_viewsize = scr_viewsize.value;
 		vid.recalc_refdef = 1;
 	}
-	static f32 oldscreensize, oldfov;
-	if(oldfov != scr_fov.value){ // check for vid changes
+	static f32 oldscreensize, oldfov, oldzoomfov, oldzoom;
+	if(oldfov != scr_fov.value || oldzoomfov != scr_zoomfov.value
+			|| oldzoom != cl.zoom){ // check for vid changes
 		oldfov = scr_fov.value;
+		oldzoomfov = scr_zoomfov.value;
+		oldzoom = cl.zoom;
 		vid.recalc_refdef = 1;
 	}
 	if(oldscreensize != scr_viewsize.value){

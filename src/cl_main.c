@@ -260,6 +260,7 @@ void CL_RelinkEntities()
 	for(s32 i = 0; i < 3; i++) // interpolate player info
 		cl.velocity[i] = cl.mvelocity[1][i] + (f64)frac *
 			((f64)cl.mvelocity[0][i] - cl.mvelocity[1][i]);
+	SCR_UpdateZoom();
 	if(cls.demoplayback){
 		for(s32 j = 0; j < 3; j++){ // interpolate the angles
 			f64 d = cl.mviewangles[0][j];

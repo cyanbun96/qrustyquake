@@ -229,8 +229,8 @@ void R_AliasSetUpTransform(s32 trivial_accept)
 	AngleVectors(angles, alias_forward, alias_right, alias_up);
 	f32 gunfovscale = 1.0;
 	if(currententity == &cl.viewent && 
-	    scr_fov.value > 90.0 && cl_gun_fovscale.value > 0.0){
-		gunfovscale = tanf(scr_fov.value * (0.5 * M_PI / 180.0));
+	    r_refdef.basefov > 90.0 && cl_gun_fovscale.value > 0.0){
+		gunfovscale = tanf(r_refdef.basefov * (0.5 * M_PI / 180.0));
 		if(r_fovmode.value == 2) // as modern fov, same vertical view
 			gunfovscale /= yaspectscale.value;
 		gunfovscale = 1.0 + (gunfovscale - 1.0) * cl_gun_fovscale.value;

@@ -277,6 +277,7 @@ typedef struct {
 	f32 yOrigin; // between be around 0.3 to 0.5
 	vec3_t vieworg;
 	vec3_t viewangles;
+	f32 basefov; // fov or zoom_fov or between, before r_fovmode widens it
 	f32 fov_x;
 	s32 ambientlight;
 } refdef_t;
@@ -1205,6 +1206,8 @@ typedef struct {
 	f32 driftmove;
 	f64 laststop;
 	f32 viewheight;
+	f32 zoom; // 0 at fov, 1 at zoom_fov
+	f32 zoomdir; // 1 zooming in, -1 out, 0 still
 	bool paused; // send over by server
 	bool onground;
 	bool fixangle; // svc_setangle since the last svc_time

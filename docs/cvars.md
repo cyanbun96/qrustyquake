@@ -16,7 +16,7 @@ Console commands and command-line options are not covered here.
 | QuakeWorld | id's QuakeWorld; id's 1999 WinQuake source has them too, but no released Quake or GLQuake build did | 3 |
 | QuakeSpasm | QuakeSpasm, including what it took from FitzQuake; Ironwail has these too | 36 |
 | QSS, Ironwail | QuakeSpasm-Spiked and Ironwail | 2 |
-| Ironwail | Ironwail only | 13 |
+| Ironwail | Ironwail only | 15 |
 | Qrusty | none of WinQuake, QuakeSpasm 0.97, QuakeSpasm-Spiked, Ironwail 0.8.3 and Mark V | 89 |
 
 Where a cvar from another port works differently or has another default, its description says so.
@@ -72,8 +72,10 @@ Where a cvar from another port works differently or has another default, its des
 | `fov` | `90` | yes | Display → Field Of View | Quake | Horizontal field of view in degrees, 10 to 170. How it fits the screen depends on `r_fovmode`. |
 | `r_fovmode` | `0` | yes | Display → Vertical FOV | Qrusty | 0 Classic: `fov` spans the screen's width as in the original, so a wider screen sees less vertically. 1 Modern: `fov` is for a 4:3 screen and gets wider on wider screens, like other modern ports. 2 Manual: as Classic, with the vertical view scaled by `yaspectscale`. |
 | `yaspectscale` | `1` | yes | Display → Vertical FOV: Manual (console only) | Qrusty | Vertical scale of the view for `r_fovmode 2`; larger values show less vertically. On the Field Of View line the menu shows the `fov` that gives the same view in other modern ports. |
+| `zoom_fov` | `10` | yes |  | Ironwail | Field of view of the zoom, 10 to 170, fitted to the screen like `fov`. `togglezoom` (F11 by default), `+zoom` and `-zoom` go from `fov` to it and back without changing `fov`, and turning slows down by as much as the view narrows. The `zoom_in` and `zoom_out` aliases from id's default.cfg, which many mods copy, run `togglezoom`, so zooming leaves `fov` and `sensitivity` as they were. Ironwail defaults to 30; 10 is as far as the original zoom went. |
+| `zoom_speed` | `18` | yes |  | Ironwail | Speed of the zoom in whole zooms per second, eased at both ends; 0 or less is instant. 18 takes as long as the original zoom, four frames at 72 fps; Ironwail defaults to 8. |
 | `viewsize` | `100` | yes | Options → Screen size | Quake | Size of the 3D view, 30 to 120. 110 hides the inventory row of the status bar and 120 the whole status bar with Classic and some custom CSQC HUDs. |
-| `cl_gun_fovscale` | `1` | yes |  | QuakeSpasm | How much the weapon model is corrected for a `fov` above 90 so it doesn't stretch, from 0 (not at all) to 1. |
+| `cl_gun_fovscale` | `1` | yes |  | QuakeSpasm | How much the weapon model is corrected for a field of view above 90, zoomed or not, so it doesn't stretch, from 0 (not at all) to 1. |
 | `v_oldviewmodelpos` | `0` | yes |  | Qrusty | Always nudges the weapon up by `viewsize` as WinQuake did. Off, that only happens with the Classic HUD and no custom HUD. |
 | `v_gunkick` | `1` | yes | Graphics → Interpolation → Recoil (on is 2) | QuakeSpasm | Weapon recoil kick: 0 none, 1 the original instant kick, 2 smooth. |
 | `cl_bob` | `0.02` | no |  | Quake | View bobbing while moving. |

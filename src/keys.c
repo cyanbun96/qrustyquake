@@ -443,6 +443,7 @@ void Key_SetDefaults() // CyanBun96: some paks don't include a default.cfg,
 	Key_SetBinding('7', "impulse 7");
 	Key_SetBinding('8', "impulse 8");
 	Key_SetBinding('/', "impulse 10");
+	Key_SetBinding(K_F11, "togglezoom"); // what its zoom_in became
 	Key_SetBinding(K_F1, "help");
 	Key_SetBinding(K_F2, "menu_save");
 	Key_SetBinding(K_F3, "menu_load");

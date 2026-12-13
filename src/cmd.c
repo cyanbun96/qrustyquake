@@ -172,6 +172,14 @@ c8 *CopyString(c8 *in)
 	return out;
 }
 
+static const c8 *id_zoom[2][2] = { // id1's default.cfg, also copied by mods
+	{ "zoom_in", "sensitivity 2;fov 90;wait;fov 70;wait;fov 50;wait;"
+		"fov 30;wait;fov 10;wait;fov 5;bind F11 zoom_out\n" },
+	{ "zoom_out", "sensitivity 4;fov 5;wait;fov 10;wait;fov 30;wait;"
+		"fov 50;wait;fov 70;wait;fov 90;bind F11 zoom_in; "
+		"sensitivity 3\n" }
+};
+
 void Cmd_Alias_f() // johnfitz -- rewritten
 { // Creates a new command that executes a command string(possibly ; seperated)
 	cmdalias_t *a;
@@ -221,6 +229,10 @@ void Cmd_Alias_f() // johnfitz -- rewritten
 			cmd[0] = '\n'; // nullify the string
 			cmd[1] = 0;
 		}
+		for(s32 i = 0; i < 2; i++) // id's zoom reset fov, sensitivity
+			if(!strcmp(a->name, id_zoom[i][0])
+					&& !strcmp(cmd, id_zoom[i][1]))
+				strcpy(cmd, "togglezoom\n");
 		a->value = CopyString(cmd);
 		break;
 	}

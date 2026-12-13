@@ -242,6 +242,7 @@ void SCR_CenterPrint(const c8 *str);
 void SCR_BeginLoadingPlaque();
 void SCR_EndLoadingPlaque();
 void SCR_MinLoadTime();
+void SCR_UpdateZoom();
 s32 SCR_ModalMessage(c8 *text, s32 adj);
 EX f32 scr_con_current;
 EX u32 clearnotify;

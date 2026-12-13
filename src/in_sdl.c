@@ -397,8 +397,12 @@ void IN_Move(usercmd_t *cmd)
 			|| SDL_GetWindowFullscreenMode(window))
 			&& !_windowed_mouse.value) || key_dest != key_game)
 				return;
-	mouse_x *= sensitivity.value;
-	mouse_y *= sensitivity.value * sensitivityyscale.value;
+	f32 sens = sensitivity.value;
+	if(cl.zoom) // turn slower by as much as zooming narrowed the view
+		sens *= tan(r_refdef.basefov / 360 * M_PI) /
+			tan(CLAMP(10, scr_fov.value, 170) / 360 * M_PI);
+	mouse_x *= sens;
+	mouse_y *= sens * sensitivityyscale.value;
 	if((in_strafe.state & 1) || (lookstrafe.value && (in_mlook.state & 1)))
 		cmd->sidemove += m_side.value * mouse_x;
 	else
