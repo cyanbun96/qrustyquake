@@ -591,14 +591,20 @@ bool SV_SendClientDatagram(client_t *client)
 	msg.allowoverflow = 0;
 	msg.overflowed = 0;
 // if client is nonlocal, use smaller max size so packets aren't fragmented
-	if(strcmp(client->netconnection->address, "LOCAL") != 0) //johnfitz
-		msg.maxsize = 1400;
+	bool local = SV_IsLocalClient(client);
+	if(!local) msg.maxsize = 1400; //johnfitz
 	MSG_WriteByte(&msg, svc_time);
 	MSG_WriteFloat(&msg, qcvm->time);
 	if(client->edict->v.health > 0) // death clears it, resurrect needs it
 		client->weaponmodel = client->edict->v.weaponmodel;
 	// add the client specific data to the datagram
 	SV_WriteClientdataToMessage(client->edict, &msg);
+	if(local){ // the loopback buffer takes this and then the reliable
+		// message, with 4-byte headers and alignment: a full datagram
+		// (10kknights) and a few prints overflowed it
+		msg.maxsize = NET_MAXMESSAGE - 11 - client->message.cursize;
+		if(msg.cursize > msg.maxsize) return 1; // none this frame
+	}
 	SV_WriteEntitiesToClient(client->edict, &msg);
 	// copy the server datagram if there is space
 	if(msg.cursize + sv.datagram.cursize < msg.maxsize)

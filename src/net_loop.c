@@ -130,7 +130,7 @@ s32 Loop_SendUnreliableMessage(qsocket_t *sock, sizebuf_t *data)
 	if(!sock->driverdata)
 		return -1;
 	s32 *bufferLength=&((qsocket_t*)sock->driverdata)->receiveMessageLength;
-	if((*bufferLength+data->cursize+sizeof(u8)+sizeof(s16))>NET_MAXMESSAGE)
+	if((*bufferLength + data->cursize + 4) > NET_MAXMESSAGE)
 		return 0;
 	u8 *buffer=((qsocket_t*)sock->driverdata)->receiveMessage+*bufferLength;
 	*buffer++ = 2; // message type
