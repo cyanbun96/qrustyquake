@@ -48,6 +48,20 @@ static const c8 *pr_opnames[] = {
 Q_SIL s32 PR_FloatBits(f32 f)
 { return f >= -2147483648.0f && f < 2147483648.0f ? (s32)f : INT32_MIN; }
 
+// Where field fld of the entity at byte offset ent lives. QC can pass any
+// number as an entity (honey's ghost uses 666: inside the world edict, 2
+// bytes off alignment), and engines read and write there all the same, so
+// fields go through types that allow any alignment (MSVC's plain ones do)
+#if defined(_MSC_VER)
+typedef s32 pr_int_t;
+typedef f32 pr_float_t;
+#else
+typedef s32 __attribute__((aligned(1))) pr_int_t;
+typedef f32 __attribute__((aligned(1))) pr_float_t;
+#endif
+Q_SIL u8 *PR_FieldAddr(s32 ent, s32 fld)
+{ return (u8 *)qcvm->edicts + ent + offsetof(edict_t, v) + (s64)fld * 4; }
+
 static void PR_PrintStatement(dstatement_t *s)
 {
 	if((u32)s->op < Q_COUNTOF(pr_opnames)){
@@ -217,7 +231,7 @@ void PR_ExecuteProgram(func_t fnum)
 			ED_Print(PROG_TO_EDICT(pr_global_struct->self));
 		Host_Error("PR_ExecuteProgram: NULL function");
 	}
-	eval_t *ptr;
+	pr_float_t *pf;
 	dfunction_t *f, *newf;
 	f = &qcvm->functions[fnum];
 	qcvm->trace = false;
@@ -368,22 +382,21 @@ void PR_ExecuteProgram(func_t fnum)
 		case OP_STOREP_FLD: // integers
 		case OP_STOREP_S:
 		case OP_STOREP_FNC: // pointers
-			ptr = (eval_t *)((u8 *)qcvm->edicts + OPB->_int);
-			ptr->_int = OPA->_int;
+			*(pr_int_t *)((u8 *)qcvm->edicts + OPB->_int) =
+				OPA->_int;
 			break;
 		case OP_STOREP_V:
-			ptr = (eval_t *)((u8 *)qcvm->edicts + OPB->_int);
-			ptr->vector[0] = OPA->vector[0];
-			ptr->vector[1] = OPA->vector[1];
-			ptr->vector[2] = OPA->vector[2];
+			pf = (pr_float_t *)((u8 *)qcvm->edicts + OPB->_int);
+			pf[0] = OPA->vector[0];
+			pf[1] = OPA->vector[1];
+			pf[2] = OPA->vector[2];
 			break;
 		case OP_ADDRESS:
-			ed = PROG_TO_EDICT(OPA->edict);
-			if(ed==(edict_t *)qcvm->edicts && sv.state==ss_active){
+			if(!OPA->edict && sv.state == ss_active){
 				qcvm->xstatement = st - qcvm->statements;
 				PR_RunError("assignment to world entity");
 			}
-			OPC->_int = (u8 *)((s32 *)&ed->v + OPB->_int)
+			OPC->_int = PR_FieldAddr(OPA->edict, OPB->_int)
 					- (u8 *)qcvm->edicts;
 			break;
 		case OP_LOAD_F:
@@ -391,15 +404,14 @@ void PR_ExecuteProgram(func_t fnum)
 		case OP_LOAD_ENT:
 		case OP_LOAD_S:
 		case OP_LOAD_FNC:
-			ed = PROG_TO_EDICT(OPA->edict);
-			OPC->_int = ((eval_t*)((s32*)&ed->v + OPB->_int))->_int;
+			OPC->_int = *(pr_int_t *)PR_FieldAddr(OPA->edict,
+					OPB->_int);
 			break;
 		case OP_LOAD_V:
-			ed = PROG_TO_EDICT(OPA->edict);
-			ptr = (eval_t *)((s32 *)&ed->v + OPB->_int);
-			OPC->vector[0] = ptr->vector[0];
-			OPC->vector[1] = ptr->vector[1];
-			OPC->vector[2] = ptr->vector[2];
+			pf = (pr_float_t *)PR_FieldAddr(OPA->edict, OPB->_int);
+			OPC->vector[0] = pf[0];
+			OPC->vector[1] = pf[1];
+			OPC->vector[2] = pf[2];
 			break;
 		case OP_IFNOT:
 			if(!OPA->_int)
