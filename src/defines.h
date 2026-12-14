@@ -30,7 +30,6 @@
 #define FS_ENT_DIRECTORY (1 << 1)
 #define CURWORLDPAL ((u8*)(worldpalname[0]?worldpal:host_basepal))
 #define CURWORLDCMAP ((u8*)(worldcmapname[0]?worldcmap:host_colormap))
-#define Q_rint(x) ((x) > 0 ? (s32)((x) + 0.5) : (s32)((x) - 0.5)) // joequake
 #define Q_COUNTOF(x) (sizeof(x)/sizeof((x)[0])) // for array size
 #define NUM_TYPE_SIZES 8                                              // progs.h
 #define MAX_ENT_LEAFS 32

@@ -37,6 +37,13 @@ Q_SIL s32 Q_ceil(f32 x)
 	{ s32 i = (s32)x; return i + ((f32)i < x); }
 Q_SIL s32 Q_floor(f32 x)
 	{ s32 i = (s32)x; return i - ((f32)i > x); }
+// float to s32, truncated, and Q_rint's half away from zero. NaN and values
+// past s32 are undefined as casts; they get INT32_MIN, as x86 always gave
+// them. QC hands the server both: NaN origins, nextthinks of 1e+20
+Q_SIL s32 Q_ftoi(f64 x)
+	{ return x > -2147483649.0 && x < 2147483648.0 ? (s32)x : INT32_MIN; }
+Q_SIL s32 Q_rint(f64 x) // joequake
+	{ return Q_ftoi(x > 0 ? x + 0.5 : x - 0.5); }
 
 Q_SIL void TransformVector(vec3_t in, vec3_t out)
 {

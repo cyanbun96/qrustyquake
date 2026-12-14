@@ -550,7 +550,7 @@ void SV_WriteClientdataToMessage(edict_t *ent, sizebuf_t *msg)
 		if(bits & (SU_PUNCH1<<i))
 			MSG_WriteChar(msg, ent->v.punchangle[i]);
 		if(bits & (SU_VELOCITY1<<i))
-			MSG_WriteChar(msg, ent->v.velocity[i]/16);
+			MSG_WriteChar(msg, Q_ftoi(ent->v.velocity[i]/16));
 	}
 	MSG_WriteLong(msg, items); // [always sent] if(bits & SU_ITEMS)
 	if(bits & SU_WEAPONFRAME) MSG_WriteByte(msg, ent->v.weaponframe);
