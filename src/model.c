@@ -1072,6 +1072,47 @@ static void Mod_FindLightPeaks(msurface_t *s, s32 len)
 	}
 }
 
+// A face whose plane has no normal (AD's maps/xgb/xgb_fm2.bsp and xgb_wp1.bsp
+// gibs have one each, with the right dist and type) gets 1/z 0 everywhere and
+// was drawn as a dark sliver behind everything. Its plane is rebuilt from its
+// winding, which runs against the side it faces; GL ports draw it from the
+// vertices anyway. It gets a plane of its own, the nodes keep theirs.
+static void Mod_FixFacePlane(msurface_t *s)
+{
+	if(VectorLength(s->plane->normal) > 0.5f) return; // NaN gets rebuilt
+	vec3_t n = {0, 0, 0};
+	const f32 *v[2];
+	for(s32 i = 0; i < s->numedges; i++){
+		for(s32 k = 0; k < 2; k++){
+			s32 e = loadmodel->surfedges[s->firstedge
+				+ (i + k) % s->numedges];
+			v[k] = loadmodel->vertexes[e >= 0 ? loadmodel->edges[e]
+				.v[0] : loadmodel->edges[-e].v[1]].position;
+		}
+		n[0] += (v[0][1] - v[1][1]) * (v[0][2] + v[1][2]);
+		n[1] += (v[0][2] - v[1][2]) * (v[0][0] + v[1][0]);
+		n[2] += (v[0][0] - v[1][0]) * (v[0][1] + v[1][1]);
+	}
+	f32 len = VectorLength(n);
+	if(!(len > 0)) return; // no area, nothing to draw either
+	f32 scale = (s->flags & SURF_PLANEBACK ? 1 : -1) / len;
+	mplane_t *p = Hunk_AllocName(sizeof(*p), loadname);
+	p->signbits = 0;
+	s32 big = 0; // the largest component, for PLANE_ANYX/Y/Z
+	for(s32 j = 0; j < 3; j++){
+		p->normal[j] = n[j] * scale;
+		if(p->normal[j] < 0) p->signbits |= 1 << j;
+		if(fabsf(p->normal[j]) > fabsf(p->normal[big])) big = j;
+	}
+	p->type = PLANE_ANYZ - 2 + big;
+	for(s32 j = 0; j < 3; j++) // axial: the fast paths read p[type]
+		if(p->normal[j] == 1) p->type = PLANE_X + j;
+	p->dist = DotProduct(p->normal, v[1]);
+	s->plane = p;
+	Con_DPrintf("Mod_LoadFaces: rebuilt a face's plane in %s\n",
+			loadmodel->name);
+}
+
 static void Mod_LoadFaces(lump_t *l, bool bsp2)
 {
 	dface_t *ins;
@@ -1154,6 +1195,7 @@ static void Mod_LoadFaces(lump_t *l, bool bsp2)
 		if(side) out->flags |= SURF_PLANEBACK;
 		out->plane = loadmodel->planes + planenum;
 		out->texinfo = loadmodel->texinfo + texinfon;
+		Mod_FixFacePlane(out);
 		CalcSurfaceExtents(out);
 		if(lofs == -1) out->samples = NULL; // lighting info
 		else out->samples = loadmodel->lightdata + (lofs * 3);
