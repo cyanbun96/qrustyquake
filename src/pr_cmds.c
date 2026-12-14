@@ -977,7 +977,7 @@ static void PF_lightstyle()
 	const c8 *val = G_STRING(OFS_PARM1);
 	// bounds check to avoid clobbering sv struct
 	if(style < 0 || style >= MAX_LIGHTSTYLES){
-		printf("PF_lightstyle: invalid style %d\n", style);
+		Con_DPrintf("PF_lightstyle: invalid style %d\n", style);
 		return;
 	}
 	sv.lightstyles[style] = val; // change the string in sv
