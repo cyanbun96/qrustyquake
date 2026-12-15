@@ -448,6 +448,37 @@ void Draw_Pic_Ex(f32 *pos, f32 *sz, qpic_t *pic, f32 *srcpos, f32 *srcsz,
 	}
 }
 
+static void Draw_PicText(const c8 *str, s32 r, s32 t, s32 s, qpic_t *pic,
+		s32 lines)
+{ // Stretched with the pic, as if drawn into it at scale s,
+  // right-aligned to its column r with the top at its row t.
+	s32 cw = pic->width, ch = pic->height;
+	s32 vw = vid.width, vh = vid.height;
+	s32 w = 8 * s * (s32)strlen(str), tx = r - w;
+	s32 fstep = cw * 0x10000 / vw; // the pic's own steps
+	u8 *dest = (u8*)scrbuffs[drawlayer]->pixels;
+	for(s32 y = 0; y < lines; y++, dest += vw){
+		s32 v = (vh - lines + y) * ch / vh - t;
+		if(v < 0 || v >= 8 * s) continue;
+		for(s32 x = tx > 0 ? tx * vw / cw : 0; x < vw; x++){
+			s32 u = (s32)((s64)x * fstep >> 16) - tx;
+			if(u >= w) break;
+			if(u < 0) continue;
+			u8 c = str[u / (8 * s)];
+			u8 p = draw_chars[c / 16 * 1024 + c % 16 * 8
+					+ v / s * 128 + u / s % 8];
+			if(p) dest[x] = 0x60 + p;
+		}
+	}
+}
+
+static void Draw_ScaledText(const c8 *str, s32 r, s32 y, s32 k)
+{ // right-aligned to r, and what doesn't fit drops off the left
+	for(s32 x = r - 8 * k * (s32)strlen(str); *str; str++, x += 8 * k)
+		if(x >= 0)
+			Draw_CharTint(x, y, *str, k, 0, 0x60);
+}
+
 void Draw_ConsoleBackground(s32 lines)
 {
 	s32 olddrawlayer = drawlayer;
@@ -468,36 +499,22 @@ void Draw_ConsoleBackground(s32 lines)
 		}
 	}
 	// the version number, after the commit it was built from, + when
-	// edited since, right-aligned in the slot under the logo
+	// edited since, right-aligned in the slot under the logo, and the
+	// system and CPU it was built for on the line above, left of the logo
 	c8 ver[100];
-	const c8 *commit = Version_Commit();
+	const c8 *commit = Version_Commit(), *sys = Version_Platform();
 	if(*commit) sprintf(ver, "%.7s%s (QrustyQuake) %4.2f", commit,
 			Version_Modified() ? "+" : "", (f32)VERSION);
 	else sprintf(ver, "(QrustyQuake) %4.2f", (f32)VERSION);
-	s32 len = strlen(ver);
 	s32 cw = conback->width, ch = conback->height;
 	s32 vw = vid.width, vh = vid.height;
 	if(cw >= 320 && 4*cw >= 5*ch && cw <= 2*ch // both 5:4 to 2:1
 			&& 4*vw >= 5*vh && vw <= 2*vh){
 		// WinQuake hacked it into the pic, so it stretched with it;
 		// this draws the same, but leaves the pic alone
-		s32 s = cw / 320, w = 8 * s * len;
-		s32 tx = cw - 11*s - w, ty = ch - 14*s; // in the pic
-		s32 fstep = cw * 0x10000 / vw; // the pic's own steps
-		dest = (u8*)scrbuffs[drawlayer]->pixels;
-		for(s32 y = 0; y < lines; y++, dest += vw){
-			s32 v = (vh - lines + y) * ch / vh - ty;
-			if(v < 0 || v >= 8 * s) continue;
-			for(s32 x = tx * vw / cw; x < vw; x++){
-				s32 u = (s32)((s64)x * fstep >> 16) - tx;
-				if(u >= w) break;
-				if(u < 0) continue;
-				u8 c = ver[u / (8 * s)];
-				u8 p = draw_chars[c / 16 * 1024 + c % 16 * 8
-						+ v / s * 128 + u / s % 8];
-				if(p) dest[x] = 0x60 + p;
-			}
-		}
+		s32 s = cw / 320;
+		Draw_PicText(ver, cw - 11*s, ch - 14*s, s, conback, lines);
+		Draw_PicText(sys, cw - 48*s, ch - 24*s, s, conback, lines);
 	}else{ // ultrawide, portrait or an odd pic, where that would smear:
 		// square pixels at the whole scale nearest the pic's, by the
 		// smaller axis so it can't blow up past the slot
@@ -510,10 +527,8 @@ void Draw_ConsoleBackground(s32 lines)
 		s32 top = (ch - 14*s) * vh / ch, bot = (ch - 6*s) * vh / ch;
 		s32 y = (top + bot - h) / 2 + lines - vh; // centred
 		if(y > lines - h) y = lines - h;
-		s32 x = (cw - 11*s) * vw / cw - len * h; // so it grows left,
-		for(c8 *c = ver; *c; c++, x += h) // and what doesn't fit
-			if(x >= 0) // drops off the left
-				Draw_CharTint(x, y, *c, k, 0, 0x60);
+		Draw_ScaledText(ver, (cw - 11*s) * vw / cw, y, k);
+		Draw_ScaledText(sys, (cw - 48*s) * vw / cw, y - 10*k, k);
 	}
 	drawlayer = olddrawlayer;
 }

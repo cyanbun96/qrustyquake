@@ -19,6 +19,47 @@ const c8 *Version_Commit() // the full hash, "" when nothing says
 bool Version_Modified() // edited since the commit; an archive can't tell
 { return QQ_MODIFIED; }
 
+// The CPU it was built for, by the release files' names where there's one
+#if defined(__x86_64__) || defined(_M_X64)
+#define CPU "x86_64"
+#elif defined(__i386__) || defined(_M_IX86)
+#define CPU "x86"
+#elif defined(__aarch64__) || defined(_M_ARM64)
+#define CPU "aarch64"
+#elif defined(__arm__) && defined(__ARM_PCS_VFP)
+#define CPU "armhf"
+#elif defined(__arm__) || defined(_M_ARM)
+#define CPU "arm"
+#elif defined(__riscv) && __riscv_xlen == 64
+#define CPU "riscv64"
+#elif defined(__powerpc64__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#define CPU "ppc64le"
+#elif defined(__powerpc64__)
+#define CPU "ppc64"
+#elif defined(__powerpc__)
+#define CPU "ppc"
+#elif defined(__loongarch64)
+#define CPU "loongarch64"
+#elif defined(__wasm32__)
+#define CPU "wasm32"
+#elif UINTPTR_MAX > 0xffffffff
+#define CPU "64-bit"
+#else
+#define CPU "32-bit"
+#endif
+
+const c8 *Version_Platform() // the system and CPU, as "Linux x86_64"
+{
+	static c8 s[64];
+#ifdef SDL_PLATFORM_DOS // its SDL_GetPlatform() looks for another name
+	const c8 *sys = "DOS";
+#else
+	const c8 *sys = SDL_GetPlatform();
+#endif
+	if(!*s) snprintf(s, sizeof(s), "%s " CPU, sys);
+	return s;
+}
+
 void Version_Print()
 {
 	const c8 *c = Version_Commit(), *d = QQ_DESCRIBE;

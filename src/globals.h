@@ -152,6 +152,7 @@ void Sys_Quit();
 f64 Sys_DoubleTime();
 const c8 *Version_Commit();                                         // version.c
 bool Version_Modified();
+const c8 *Version_Platform();
 void Version_Print();
 s32 Loop_Init();                                                   // net_loop.h
 void Loop_Listen(bool state);
