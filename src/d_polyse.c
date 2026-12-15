@@ -134,13 +134,13 @@ static void D_PolysetDrawNow()
 }
 
 // A pixel of a model drawn by points or by subdivision that passed the depth
-// test, z its depth at zbuf. colormap is the row of its light.
+// test, z its depth at zbuf. colormap is the row of its light. Like
+// D_PolysetPlot, a translucent one writes no z.
 Q_SIL void D_PolysetPixel(s32 x, s32 y, const u8 *colormap, s32 texel,
 		s32 *zbuf, s32 z)
 {
 	if(texel == d_cutout) // a hole, as in D_PolysetPlot
 		return;
-	*zbuf = z;
 	s32 pix = colormap[texel];
 	if(d_rgblight && texel < 0xE0)
 		pix = d_rgbpix[pix];
@@ -151,8 +151,10 @@ Q_SIL void D_PolysetPixel(s32 x, s32 y, const u8 *colormap, s32 texel,
 	else if(r_alphastyle.value == 1 && d_entalpha != 1){
 		if(d_bayer[y & 7][x & 7] < D_DitherLevel(d_entalpha))
 			*dest = pix;
-	}else
+	}else{
 		*dest = pix;
+		*zbuf = z;
+	}
 }
 
 static void D_PolysetDrawPoints(finalvert_t *fv, s32 numverts)
@@ -763,7 +765,10 @@ Q_SIL u8 D_PolysetDitheredTexel(const skinwalk_t *k, s32 sfrac, s32 tfrac)
 		: k->skin[k->row * k->skinw + k->col]; // *ptex
 }
  
-// bay and row are d_bayer's row and the screen row of pdest, for stipple
+// bay and row are d_bayer's row and the screen row of pdest, for stipple.
+// Translucent pixels write no z, like translucent surfaces: what's drawn
+// after them behind them would be hidden, and the fog pass would fog what
+// shows through them by their depth.
 Q_SIL void D_PolysetPlot(const polysetstyle_t *st, u8 texel, s32 light,
 		u8 *pdest, s32 *pz, s32 zi, const u8 *bay, const u8 *row)
 {
@@ -782,8 +787,8 @@ Q_SIL void D_PolysetPlot(const polysetstyle_t *st, u8 texel, s32 light,
 		break;
 	default:
 		*pdest = pix;
+		*pz = zi;
 	}
-	*pz = zi;
 }
  
 Q_SIL void D_PolysetClampSpanLight(s32 *light, s32 *lstep, s32 count)

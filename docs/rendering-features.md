@@ -141,6 +141,8 @@ SCR_UpdateScreen
  |         |              '-- Turbulent                         A C
  |         |-- R_DrawViewModel                                  D
  |         |-- R_DrawParticles                                  J
+ |         |-- R_DrawTranslucentModels                          D
+ |         |-- R_DrawViewModel                                  D
  |         |-- R_DrawFog                                        A
  |         '-- D_WarpScreen
  |-- Sbar_Draw                                                  K
@@ -149,7 +151,7 @@ SCR_UpdateScreen
  '-- VID_Update                                                 K
 ```
 
-`R_RenderView` (r_main.c) draws the view. Up to `D_WarpScreen` everything goes into the world layer; the HUD, console and menus are drawn on layers of their own, which `VID_Update` puts together, each in its own palette. The two `R_EdgeDrawing` calls are the same edge-sorting renderer run twice. The main pass draws what's opaque and leaves what's translucent to the alpha pass, which runs after the models and only when the main pass found something for it. The main pass records the translucent world faces it comes across with their place in the BSP order, so the alpha pass doesn't walk the world again. With `r_threads` the workers draw the same steps in the same order, see [rendering-threads.md](rendering-threads.md).
+`R_RenderView` (r_main.c) draws the view. Up to `D_WarpScreen` everything goes into the world layer; the HUD, console and menus are drawn on layers of their own, which `VID_Update` puts together, each in its own palette. The two `R_EdgeDrawing` calls are the same edge-sorting renderer run twice. The main pass draws what's opaque and leaves what's translucent to the alpha pass, which runs after the opaque models and only when the main pass found something for it. Translucent models, and a translucent weapon, wait until after the alpha pass and the particles. The main pass records the translucent world faces it comes across with their place in the BSP order, so the alpha pass doesn't walk the world again. With `r_threads` the workers draw the same steps in the same order, see [rendering-threads.md](rendering-threads.md).
 
 What ends up over what follows from that order and from what each step does with the z-buffer:
 
@@ -158,10 +160,12 @@ What ends up over what follows from that order and from what each step does with
 | `R_EdgeDrawing`, main pass | the skybox, under everything | not tested, not written | where sky faces cover it, as they're drawn |
 | | opaque faces of the world and brush entities, opaque liquids, classic skies; over a skybox, sky faces write only their z, so the box shows there | not tested, the edge sort gives each pixel to the nearest face; written | sky faces as they're drawn, the rest by `R_DrawFog` |
 | | cutouts, after the rest of the pass | tested; written where a texel isn't a hole | by `R_DrawFog` |
-| `R_DrawEntitiesOnList` | models and sprites; translucent models blend into what's there | tested and written | by `R_DrawFog` |
+| `R_DrawEntitiesOnList` | opaque models and sprites | tested and written | by `R_DrawFog` |
 | `R_EdgeDrawing`, alpha pass | translucent liquids and brush entities, back to front, blended | tested, not written | what's under each span by its own z, then each texel by its own depth |
-| `R_DrawViewModel` | the weapon; a translucent one blends over the alpha pass too | tested and written | by `R_DrawFog` |
+| `R_DrawViewModel` | the weapon if it's opaque, nearer than all | tested and written | by `R_DrawFog` |
 | `R_DrawParticles` | particles | tested and written | by `R_DrawFog` |
+| `R_DrawTranslucentModels` | translucent models, far to near, blended over everything above | tested, not written | by `R_DrawFog`, at the depth behind them; over a translucent surface, which is fogged already, not at all |
+| `R_DrawViewModel` | the weapon if it's translucent, blended over everything | tested, not written | like the translucent models |
 | `R_DrawFog` | fog over every pixel not fogged yet | read | |
 | `D_WarpScreen` | the underwater warp | | `R_DrawFog` comes first, as the z-buffer isn't warped |
 
@@ -204,7 +208,7 @@ Windows and water write no z, so a post pass alone would fog them by whatever is
 
 - **Colors the palette can't reach** stay off: a pure red or saturated purple fog is the nearest dither the palette has.
 - **Fog color fades** rebuild the color tables every frame the rounded color changes, about 1 ms. Density fades cost almost nothing.
-- **Translucent particles in front of a translucent surface** fog what's behind twice, and translucent models fog what shows through them by the model's depth.
+- **Translucent particles in front of a translucent surface** fog what's behind twice. Translucent models and a translucent weapon get the fog of what shows through them, by its depth, which overdoes it for a near model over a far wall, and none over a translucent surface.
 - **The void** outside the map is `r_clearcolor`, unfogged, as in Ironwail.
 - **Translucent surfaces** cost more with fog: 5% more cycles on a view with a waterfall, 11% where water fills the view.
 
@@ -253,7 +257,7 @@ Dynamic lights are white, except the 2021 rerelease's blue quad and red pentagra
 ### Liquid limits and costs
 
 - **Liquid textures are 64x64.** Larger and smaller ones are resized to it when the map loads, by nearest texel, and liquids have no mipmaps. GPU ports draw them at their own size.
-- **Things in front of the water don't see it.** Translucent models are drawn before the alpha pass and write z, so where one stands in front of translucent water, the water behind it is hidden and the model shows what's under the water. Particles are drawn after it and write z, and the water writes none, so a particle under translucent water is drawn over it, unblended. Ironwail blends them all in any order with order-independent transparency.
+- **Things under the water show over it.** Particles and translucent models are drawn after the alpha pass, and the water writes no z, so a particle or a translucent model under translucent water, or behind a window, is drawn over it as if it were in front: the particle unblended, the model blended into the water's color. Opaque models are drawn before the water and show through it right. Ironwail draws in the same order, but its order-independent transparency (`r_oit`, on by default) blends them all right in any order.
 - **Steps of opacity.** Mix has 32 levels, Dither 64.
 - **The mixing table** takes about a tenth of a second to build (109 ms in LAB, 51 ms in RGB with id1's palette). It's built while the map loads when the map has a translucent liquid or entity, so that's only a mid-game hitch when the alpha is turned down during play.
 - **Fog** over translucent liquids, see [Fog](#fog-over-translucent-surfaces).
@@ -265,8 +269,8 @@ Dynamic lights are white, except the 2021 rerelease's blue quad and red pentagra
 **In Qrusty** translucency reaches:
 
 - **Brush entities** (func_wall windows and the like), which go to the alpha pass with the liquids and are sorted with them, back to front. Their alpha replaces a liquid's own on their liquid faces. Faces that share a leaf are ordered by their nearest point.
-- **Models**, blended per pixel as they're drawn, through the mixing table or the stipple. They write z.
-- **The weapon**, the same way, by the player's own alpha, which the server sends with the player's state (`SU_WEAPONALPHA`), as in Ironwail. It's drawn after the alpha pass, so it blends over translucent liquids and windows too.
+- **Models**, blended per pixel through the mixing table or the stipple. They're drawn after the rest, the alpha pass and the particles included, far to near, and write no z, as in Ironwail.
+- **The weapon**, the same way, by the player's own alpha, which the server sends with the player's state (`SU_WEAPONALPHA`), as in Ironwail. A translucent one is drawn last, so it blends over everything else.
 - **Particles**, by `r_particlealpha`, see [Particles](#j-particles).
 
 Sprites are drawn opaque whatever their alpha, as in Ironwail and QuakeSpasm, but left out at the lowest step like the rest. Sprite alpha is not planned. The mods that give sprites an alpha, mostly on explosions (Arcane Dimensions 0.85, Quoth 0.6), set DarkPlaces' additive flag with it, so the alpha alone wouldn't give the look they aimed for. The server drops that flag's bit anyway unless the QuakeC is the 2021 rerelease's, which uses it for the pentagram light. On translucent brush entity faces, texels of index 255 are left out as holes, cutout or not.
@@ -277,8 +281,9 @@ Sprites are drawn opaque whatever their alpha, as in Ironwail and QuakeSpasm, bu
 
 ### Entity limits and costs
 
-- **Translucent models aren't sorted.** They're drawn in the order the client lists them, each over what's there and each writing z, so of two overlapping translucent models the nearer one only blends over the farther one if it comes later. Translucent brush entities and liquids behind a translucent model are hidden by it (see [Translucent liquids](#liquid-limits-and-costs)).
-- **The weapon writes z too**, nearer than anything else. The fog pass fogs what shows through a translucent weapon by the weapon's depth, next to none, so in thick fog the view through it is clear where the rest of the screen is fog. Particles behind it are hidden. Ironwail draws translucent models without z, so neither happens there. The same goes for other translucent models, at their own depth.
+- **Translucent models are sorted by their origins**, not per pixel. Two that pass through each other are drawn one over the other whole, the one whose origin is nearer on top. They come after translucent liquids, windows and particles, so one under water or behind glass shows over it (see [Translucent liquids](#liquid-limits-and-costs)).
+- **No z within a model.** Where a translucent model covers itself, as an arm in front of a body does, Mix blends both layers and Dither shows whichever triangle came later. GPU ports without order-independent transparency blend both layers too.
+- **Fog** fogs a translucent model and what shows through it by the depth behind it, see [Fog](#fog-limits-and-costs).
 - **Per pixel** a blend is a load of the pixel under it and a load from the table; the stipple is a compare, and runs about 11% faster with everything on screen translucent (demo1 at 1080p, 254 fps against 225).
 - **The mixing table** can still be built mid-game, about a tenth of a second, when only QuakeC gives something an alpha after the map loaded (the player too, for the weapon), or when `r_alphastyle` is switched to Mix. Once built it lasts until the palette changes.
 

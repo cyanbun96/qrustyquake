@@ -127,10 +127,13 @@ R_RenderView
  |-- R_DrawEntitiesOnList
  |    '-- R_DrawAliasEntity
  |         '-- R_AliasOccluded                                      D
- '-- R_EdgeDrawing
-      |-- R_RenderWorld                                             A
-      |-- R_DrawBEntitiesOnList                                     E
-      '-- R_ScanEdges
+ |-- R_EdgeDrawing
+ |    |-- R_RenderWorld                                             A
+ |    |-- R_DrawBEntitiesOnList                                     E
+ |    '-- R_ScanEdges
+ '-- R_DrawTranslucentModels
+      '-- R_DrawAliasEntity
+           '-- R_AliasOccluded                                      D
 ```
 
 The functions under `CL_ParseServerInfo` run once, when the map and the models it uses are loaded; `R_RenderView` (r_main.c) runs every frame.
@@ -149,8 +152,8 @@ What each stage does, when it runs, and what it leaves for the ones after it:
 | **World faces into the tiles** ([A](#a-world-coarse-occlusion)) | main pass, during the walk, at each world face | `R_RenderFace` (r_draw.c); `R_CoarseOcclusionTestSurface`, `R_CoarseOcclusionAddSurface` (r_coarse.c) | drops the face if the tiles hide it or it falls between pixel centers; otherwise puts it in the edge list (`R_EmitFace`) and, if it's opaque and not sky, marks its pixels | the world layer: per tile, the pixels covered, the FULL bit and the farthest 1/z of the faces that covered them; the rest of the walk reads the FULL bits, brush entities and the alpha pass read all three |
 | **Brush entities** ([C](#c-cutout-spans), [E](#e-brush-entities)) | main pass, after the walk | `R_DrawBEntitiesOnList`, `R_DrawBrushEntity`, `R_DrawBmodelPolygons` (r_main.c); `R_BmodelFaceNode`, `R_ClipBmodelFace`, `R_UnclippedBmodelFace` (r_bsp.c) | for entities with alpha 1, tests the entity, its face-tree nodes and its faces against both layers with depth, drops what lies in leaves the walk didn't enter, and clips the faces into the leaves it did; cutout faces go in whole | the brush layer: per tile, the pixels and farthest 1/z of the opaque brush faces that went into the edge list, which the brush faces after them in the pass and the alpha pass read |
 | **Edge scan** ([C](#c-cutout-spans)) | main pass, last, once the world, the brush entities and the skybox are in the edge list | `R_ScanEdges` (r_edge.c), `D_DrawSurfaces` (d_edge.c) | steps the edges down the screen and gives each pixel to the surface in front; keeps cutout and skybox edges out of the sort and finds their spans in one pass; draws the spans, cutouts last | the z-buffer, written by every opaque face and by each cutout texel that isn't a hole, which the models are tested against |
-| **Models** ([D](#d-models-the-z-buffer-test)) | after the main pass | `R_DrawEntitiesOnList`, `R_DrawAliasEntity` (r_main.c); `R_AliasOccluded` (r_alias.c) | skips a model when the z-buffer under its screen rectangle is nearer everywhere than the nearest point it can have; draws the rest | their z in the z-buffer, so a model drawn earlier can hide one drawn later, and the alpha pass is tested against them |
-| **Alpha pass** ([A](#a-world-coarse-occlusion), [E](#e-brush-entities)) | after the models, only when the main pass found translucent surfaces | the second `R_EdgeDrawing` (r_main.c) | replays the recorded world faces with their keys instead of walking the BSP; tests them, and the brush entities that have translucent faces, against both layers with depth, using the stamps and keys of the main walk | nothing: its faces fill no tiles and write no z |
+| **Models** ([D](#d-models-the-z-buffer-test)) | after the main pass; translucent ones after the alpha pass and the particles | `R_DrawEntitiesOnList`, `R_DrawTranslucentModels`, `R_DrawAliasEntity` (r_main.c); `R_AliasOccluded` (r_alias.c) | skips a model when the z-buffer under its screen rectangle is nearer everywhere than the nearest point it can have; draws the rest | the opaque ones' z in the z-buffer, so an opaque model drawn earlier can hide one drawn later, and the alpha pass is tested against them; translucent ones write none |
+| **Alpha pass** ([A](#a-world-coarse-occlusion), [E](#e-brush-entities)) | after the opaque models, only when the main pass found translucent surfaces | the second `R_EdgeDrawing` (r_main.c) | replays the recorded world faces with their keys instead of walking the BSP; tests them, and the brush entities that have translucent faces, against both layers with depth, using the stamps and keys of the main walk | nothing: its faces fill no tiles and write no z |
 
 With `r_threads`, parts of this run on worker threads in the same order, and the model test moves to the workers, see [rendering-threads.md](rendering-threads.md).
 
@@ -234,7 +237,7 @@ A cutout can't hide what's behind it in the edge sort, so cutout and skybox surf
 - **The scan.** `R_ZBufferRectBehind` takes the minimum of each run of up to 64 values in a row and stops at the first run holding a value that isn't nearer.
 - **State.** A culled model still advances its animation lerp (`R_AliasSyncLerpState`), so it doesn't blend from a stale pose when it comes back into view.
 
-Models drawn earlier in the frame are in the z-buffer too, so a model can hide one drawn after it. Translucent models are tested like any other: they z-test the same way. Sprites and particles aren't tested.
+Opaque models drawn earlier in the frame are in the z-buffer too, so a model can hide one drawn after it, and so are the particles by the time the translucent models are drawn. Translucent models are tested like any other: they z-test the same way, they just write no z. Sprites and particles aren't tested.
 
 With `r_threads` on, the test moves to the workers: each band tests the part of the rectangle inside it when it gets to the model's draw command, against what its z-buffer holds at that point (`D_AliasCmd`, d_polyse.c). The main thread still lights and transforms the model, and the "Entities occluded" count of `r_speeds` stays at 0.
 

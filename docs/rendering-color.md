@@ -114,6 +114,7 @@ SCR_UpdateScreen
  |         |    '-- R_ScanEdges
  |         |         '-- D_DrawSurfacesAlpha                     F G
  |         |-- R_DrawParticles                                   F
+ |         |-- R_DrawTranslucentModels                           F
  |         |-- R_DrawFog                                         G
  |         '-- D_WarpScreen
  |-- Sbar_Draw                                                   K
@@ -125,7 +126,7 @@ SCR_UpdateScreen
       '-- VID_CompositeRows                                      L
 ```
 
-Up to `D_WarpScreen` everything is drawn into the world layer, 8 bits a pixel. The second `R_EdgeDrawing` runs only when the first found translucent liquids or brush entities, and draws them back to front after the models. `R_DrawFog` comes before the warp because the z-buffer isn't warped. The status bar, console and menus are drawn onto layers of their own, `V_UpdatePalette` changes only palettes, and nothing is RGB until `VID_Update` takes one of the two ways to the screen in L. Section I is the color matching every table build uses, and [What is built when](#what-is-built-when-and-what-it-costs) lists when each table is built.
+Up to `D_WarpScreen` everything is drawn into the world layer, 8 bits a pixel. The second `R_EdgeDrawing` runs only when the first found translucent liquids or brush entities, and draws them back to front after the opaque models; the translucent models come after it and the particles, far to near. `R_DrawFog` comes before the warp because the z-buffer isn't warped. The status bar, console and menus are drawn onto layers of their own, `V_UpdatePalette` changes only palettes, and nothing is RGB until `VID_Update` takes one of the two ways to the screen in L. Section I is the color matching every table build uses, and [What is built when](#what-is-built-when-and-what-it-costs) lists when each table is built.
 
 ## A. Palettes and colormaps
 
@@ -335,7 +336,7 @@ Per pixel, the costs on top of WinQuake's texel fetch are: a dithered texture's 
 - **`lit_lut` quantizes to 6 bits a channel, rounding down**, a small quirk left as it is. On a map with a .lit file even white light goes through it: with id1's palette, 9 of the 256 colors come back as a different color in LAB, 3 of them fullbrights, the worst channel off by 7 (28 colors in RGB, worst by 8). Models skip the table under gray light and for fullbright texels; surfaces don't.
 - **One light color per model.** A model's tint is the light color at its origin, so a model half in red light and half in blue is one color.
 - **Colors the palette can't reach stay wrong**, under every method tried: fog of pure red or saturated purple, and sky blues. Flat out-of-gamut blue in a skybox keeps a light and dark column pair at face edges, right on average.
-- **Translucent particles in front of a translucent surface** fog the background twice: the particle writes z and the post pass fogs again. Translucent models and what shows through them are fogged by the model's depth.
+- **Translucent particles in front of a translucent surface** fog the background twice: the particle writes z and the post pass fogs again. Translucent models write no z, so they're fogged with what shows through them, by its depth, and over a translucent surface not at all.
 - **The mixing table can still be built mid-game**, about a tenth of a second, when only QuakeC sets an alpha after the map loads, or when `r_alphastyle` is switched to Mix.
 - **Fog color fades rebuild `fog_pair` every frame** the rounded color changes, about 1 ms; it isn't spread over frames.
 - **Mip rebuilding uses the game palette**, not a map's own palette.

@@ -764,8 +764,48 @@ static void R_DrawAliasEntity()
 	R_AliasDrawModel(&lighting, cull);
 }
  
+// Translucent models wait for R_DrawTranslucentModels, i is the visedict
+typedef struct { f32 dist; s32 i; } transmodel_t;
+static transmodel_t r_transmodels[MAX_VISEDICTS];
+static s32 r_numtransmodels;
+
+static void R_AddTranslucentModel(s32 i)
+{
+	vec3_t d;
+	VectorSubtract(cl_visedicts[i]->origin, r_origin, d);
+	transmodel_t *t = &r_transmodels[r_numtransmodels++];
+	t->dist = DotProduct(d, d);
+	t->i = i;
+}
+
+static s32 R_TransModelOrder(const void *a, const void *b)
+{ // far to near, then in the client's order
+	const transmodel_t *x = a, *y = b;
+	if(x->dist != y->dist)
+		return x->dist < y->dist ? 1 : -1;
+	return x->i - y->i;
+}
+
+// Translucent models go over the rest, the alpha pass and the particles
+// included, far to near, as in GL ports without order-independent
+// transparency; only a translucent weapon comes after them. They write no z
+// (D_PolysetPlot), so they hide nothing drawn after them. One under
+// translucent water or behind a window shows over it.
+static void R_DrawTranslucentModels()
+{
+	qsort(r_transmodels, r_numtransmodels, sizeof(*r_transmodels),
+			R_TransModelOrder);
+	for(s32 j = 0; j < r_numtransmodels; j++){
+		currententity = cl_visedicts[r_transmodels[j].i];
+		R_DrawAliasEntity();
+	}
+	r_numtransmodels = 0;
+	cur_ent_alpha = 1;
+}
+ 
 static void R_DrawEntitiesOnList()
 {
+	r_numtransmodels = 0;
 	if(!r_drawentities.value)
 		return;
 	for(s32 i = 0; i < cl_numvisedicts; i++){
@@ -783,7 +823,10 @@ static void R_DrawEntitiesOnList()
 			R_DrawSprite();
 			break;
 		case mod_alias:
-			R_DrawAliasEntity();
+			if(R_EntityAlpha(currententity) < 1)
+				R_AddTranslucentModel(i);
+			else
+				R_DrawAliasEntity();
 			break;
 		default:
 			break;
@@ -806,12 +849,15 @@ static void R_SetupViewModelLighting()
 	R_ClampAliasLighting(&r_viewlighting);
 }
  
-static void R_DrawViewModel()
+// An opaque weapon goes before the particles, as in WinQuake, a translucent
+// one over everything, as it writes no z
+static void R_DrawViewModel(bool translucent)
 {
 	if(!r_drawviewmodel.value || cl.items & IT_INVISIBILITY
 		|| cl.stats[STAT_HEALTH] <= 0 || !cl.viewent.model
 		|| cl.viewent.model->type != mod_alias || chase_active.value
-		|| R_EntityHidden(&cl.viewent))
+		|| R_EntityHidden(&cl.viewent)
+		|| (R_EntityAlpha(&cl.viewent) < 1) != translucent)
                 return;
 	currententity = &cl.viewent;
 	R_SetEntityModelOrg(currententity);
@@ -1062,9 +1108,11 @@ void R_RenderView()
 		R_EdgeDrawing(1, 7);
 	else for(s32 i = 7; i <= 10; i++)
 		R_TimeStamp(i);
-	R_DrawViewModel();
+	R_DrawViewModel(0);
 	R_TimeStamp(11);
 	R_DrawParticles();
+	R_DrawTranslucentModels();
+	R_DrawViewModel(1);
 	R_TimeStamp(12);
 	R_DrawFog(); // before the warp, the z-buffer isn't warped
 	R_TimeStamp(13);

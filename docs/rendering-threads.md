@@ -102,6 +102,11 @@ SCR_UpdateScreen
  |    |    '-- D_PolysetEndModel             -->  D_AliasCmd          A
  |    |-- R_DrawParticles
  |    |    '-- D_EndParticles                -->  D_ParticleCmd       A
+ |    |-- R_DrawTranslucentModels
+ |    |    '-- R_DrawAliasEntity
+ |    |         '-- D_PolysetEndModel        -->  D_AliasCmd          A
+ |    |-- R_DrawViewModel
+ |    |    '-- D_PolysetEndModel             -->  D_AliasCmd          A
  |    |-- R_DrawFog                          -->  R_FogCmd            A
  |    |-- D_WarpScreen                       -->  D_WarpCmd           A
  |    '-- R_ThreadsEndFrame

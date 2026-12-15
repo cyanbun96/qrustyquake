@@ -94,6 +94,8 @@ _Host_Frame
                  |     '-- R_DrawSprite                 G
                  |-- R_DrawViewModel                    F
                  |-- R_DrawParticles
+                 |-- R_DrawTranslucentModels
+                 |-- R_DrawViewModel
                  '-- fesetround(FE_TONEAREST)           C
 ```
 
