@@ -661,6 +661,20 @@ static void VID_UploadOverlay(s32 l, const u8 *pixels, const u8 *drawn,
 	}
 }
 
+static void VID_Screenshot()
+{
+	// wait for the game to actually start before taking the screenshot
+	// returning without wiping scrshot_name will try again the next frame
+	if(key_dest == key_game && cls.signon != SIGNONS)
+		return;
+	if(!SDL_SaveBMP(argbbuffer, scrshot_name))
+		Con_SafePrintf("Screenshot: couldn't save %s: "
+			"%s\n", scrshot_name, SDL_GetError());
+	else
+		Con_SafePrintf("Wrote %s\n", scrshot_name);
+	memset(scrshot_name, 0, sizeof(scrshot_name));
+}
+
 void VID_Update()
 {
 #ifdef SDL_PLATFORM_DOS
@@ -743,15 +757,10 @@ void VID_Update()
 				SDL_BlitSurfaceScaled(screentop, &blitRect,
 					argbbuffer, &dst, scalemode);
 		}
-		if(scrshot_name[0]){ // the pixels are only valid while locked,
-			// and a redraw from the message would lock it again
-			if(!SDL_SaveBMP(argbbuffer, scrshot_name))
-				Con_SafePrintf("Screenshot: couldn't save %s: "
-					"%s\n", scrshot_name, SDL_GetError());
-			else
-				Con_SafePrintf("Wrote %s\n", scrshot_name);
-			memset(scrshot_name, 0, sizeof(scrshot_name));
-		}
+		// the pixels are only valid while locked, and a redraw
+		// from the message would lock it again
+		if(scrshot_name[0])
+			VID_Screenshot();
 		SDL_UnlockTexture(texture);
 	}else{ printf("Couldn't lock texture %s\n", SDL_GetError()); }
 	s32 outw, outh; // only the bars around the picture need clearing

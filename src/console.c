@@ -384,7 +384,9 @@ void Con_DrawNotify()
 
 void Con_DrawConsole(s32 lines) // Draws console with solid bg
 {
-	if(lines <= 0 || key_dest == key_menu) return;
+	if(lines <= 0 || key_dest == key_menu ||
+		(key_dest == key_game && COM_CheckParm("-nogamecon")))
+		return;
 	drawlayer = lyr_console.value;
 	Draw_ConsoleBackground(lines); // draw the background
 	con_vislines = lines; // draw the text
