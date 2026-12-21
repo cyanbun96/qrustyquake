@@ -876,6 +876,20 @@ static bool ED_ParseEpair(void *base, ddef_t *key, const c8 *s, bool zoned)
 	return true;
 }
 
+// Keys the engine reads from the map itself, which the progs needn't have as
+// fields: johnfitz's fog, sky and alpha, the liquid alphas and the palette
+static bool ED_EngineKey(const c8 *key)
+{
+	static const c8 *keys[] = { "fog", "alpha", "wateralpha", "lavaalpha",
+		"slimealpha", "telealpha", "palette" };
+	if(!strncmp(key, "sky", 3))
+		return 1;
+	for(u32 i = 0; i < Q_COUNTOF(keys); i++)
+		if(!strcmp(key, keys[i]))
+			return 1;
+	return 0;
+}
+
 // Parses an edict out of the given string, returning the new position
 // ed should be a properly initialized empty edict.
 // Used for initial level load and for savegames.
@@ -930,10 +944,7 @@ const c8 *ED_ParseEdict(const c8 *data, edict_t *ent)
 			ent->alpha = ENTALPHA_ENCODE(atof(com_token));
 		key = ED_FindField(keyname);
 		if(!key){
-		//johnfitz -- HACK -- suppress error becuase fog/sky/alpha
-		//fields might not be mentioned in defs.qc
-			if(strncmp(keyname, "sky", 3) && strcmp(keyname, "fog")
-					&& strcmp(keyname, "alpha"))
+			if(!ED_EngineKey(keyname))
 				Con_DPrintf("\"%s\" is not a field\n", keyname);
 			continue;
 		}
