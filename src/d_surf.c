@@ -105,13 +105,13 @@ surfcache_t *D_SCAlloc(s32 width, uintptr_t size)
 		return NULL;
 	}
 	if((size <= 0) || (size > 0x10000)){
-		Con_DPrintf("D_SCAlloc: bad cache size %d\n", size);
+		Con_DPrintf("D_SCAlloc: bad cache size %d\n", (s32)size);
 		return NULL;
 	}
 	size = (uintptr_t) & ((surfcache_t *) 0)->data[size];
 	size = (size + 7) & ~7; // the header has pointers in it
 	if(size > sc_size){
-		Con_DPrintf("D_SCAlloc: %i > cache size", size);
+		Con_DPrintf("D_SCAlloc: %d > cache size\n", (s32)size);
 		return NULL;
 	}
 	// if there is not size bytes after the rover, reset to the start

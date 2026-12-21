@@ -379,7 +379,7 @@ void R_SetupAliasFrame(aliashdr_t *paliashdr, s32 frame, lerpdata_t *lerpdata)
 { // johnfitz -- rewritten to support lerping
 	entity_t *e = currententity;
 	if((frame >= paliashdr->numframes) || (frame < 0)){
-		Con_DPrintf("R_AliasSetupFrame: no such frame %d", frame);
+		Con_DPrintf("R_AliasSetupFrame: no such frame %d\n", frame);
 		frame = 0;
 	}
 	s32 posenum = paliashdr->frames[frame].firstpose;

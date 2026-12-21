@@ -133,7 +133,7 @@ s32 R_LoadSkybox(const c8 *name)
 			r_skyfaces[i].extents[1] = height;
 		}
 		else
-	Con_DPrintf("Warning: No surface to load yet for WinQuake skybox");
+	Con_DPrintf("Warning: No surface to load yet for WinQuake skybox\n");
 		memcpy(r_skypixels[i], pic, width*height);
 		free(scaled);
 		Hunk_FreeToLowMark(mark);

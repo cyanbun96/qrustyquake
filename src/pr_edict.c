@@ -1388,7 +1388,7 @@ bool PR_LoadProgs(const c8 *filename, bool fatal)
 	qcvm->progs = (dprograms_t *)COM_LoadHunkFile(filename, NULL);
 	if(!qcvm->progs)
 		return false;
-	Con_DPrintf("Programs occupy %" SDL_PRIs64 "K.\n", com_filesize/1024);
+	Con_DPrintf("Programs occupy %dK.\n", com_filesize/1024);
 	qcvm->crc = CRC_Block((u8*)qcvm->progs, com_filesize);
 	if(qcvm->progs->version != PROG_VERSION){
 		if(fatal)

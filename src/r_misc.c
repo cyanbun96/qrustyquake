@@ -158,8 +158,8 @@ void R_SetupFrame()
 		if(surface_p - surfaces > r_maxsurfsseen)
 			r_maxsurfsseen = surface_p - surfaces;
 		Con_Printf("Used %d of %d surfs; %d max\n",
-				surface_p - surfaces, surf_max - surfaces,
-				r_maxsurfsseen);
+				(s32)(surface_p - surfaces),
+				(s32)(surf_max - surfaces), r_maxsurfsseen);
 	}
 	if(r_numedges.value){
 		s32 edgecount = edge_p - r_edges;
