@@ -653,8 +653,9 @@ static void PF_ambientsound()
 		MSG_WriteCoord(sv.signon, pos[i], sv.protocolflags);
 	if(large) MSG_WriteShort(sv.signon, soundnum);
 	else MSG_WriteByte(sv.signon, soundnum);
-	MSG_WriteByte(sv.signon, vol*255);
-	MSG_WriteByte(sv.signon, attenuation*64);
+	s32 v = Q_ftoi(vol * 255), a = Q_ftoi(attenuation * 64); // a byte:
+	MSG_WriteByte(sv.signon, CLAMP(0, v, 255)); // volume 2 wrapped to 254
+	MSG_WriteByte(sv.signon, CLAMP(0, a, 255));
 }
 
 // Each entity can have eight independant sound sources, like voice,

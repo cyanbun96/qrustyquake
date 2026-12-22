@@ -148,7 +148,9 @@ void SV_StartParticle(vec3_t org, vec3_t dir, s32 color, s32 count)
 		else if(v < -128) v = -128;
 		MSG_WriteChar(&sv.datagram, v);
 	}
-	MSG_WriteByte(&sv.datagram, count);
+	// 255 is an explosion's 1024; more than 255 stay this colour, as
+	// many as a byte gives instead of wrapping (QC's 800 for blood was 32)
+	MSG_WriteByte(&sv.datagram, count == 255 ? 255 : CLAMP(0, count, 254));
 	MSG_WriteByte(&sv.datagram, color);
 	SV_DatagramCut();
 }
@@ -201,8 +203,8 @@ void SV_StartSound(edict_t *entity, s32 channel, const c8 *sample, s32 volume,
 	MSG_WriteByte(&sv.datagram, field_mask);
 	if(field_mask & SND_VOLUME)
 		MSG_WriteByte(&sv.datagram, volume);
-	if(field_mask & SND_ATTENUATION)
-		MSG_WriteByte(&sv.datagram, attenuation*64);
+	if(field_mask & SND_ATTENUATION) // 4 * 64 wrapped to 0: everywhere
+		MSG_WriteByte(&sv.datagram, q_min((s32)(attenuation*64), 255));
 	if(field_mask & SND_LARGEENTITY){
 		MSG_WriteShort(&sv.datagram, ent);
 		MSG_WriteByte(&sv.datagram, channel);
@@ -482,9 +484,10 @@ void SV_WriteEntitiesToClient(edict_t *clent, sizebuf_t *msg)
 		if(bits & U_SCALE) MSG_WriteByte(msg, ent->scale);
 		if(bits & U_FRAME2) MSG_WriteByte(msg, (s32)ent->v.frame >> 8);
 		if(bits & U_MODEL2)MSG_WriteByte(msg,(s32)ent->v.modelindex>>8);
-		if(bits & U_LERPFINISH)
-			MSG_WriteByte(msg, (u8)(Q_rint(
-					(ent->v.nextthink-qcvm->time)*255)));
+		if(bits & U_LERPFINISH){ // a think due within the frame went
+			s32 f = Q_rint((ent->v.nextthink - qcvm->time) * 255);
+			MSG_WriteByte(msg, CLAMP(0, f, 255)); // past 0: wrap
+		}
 	}
 }
 
@@ -495,13 +498,20 @@ void SV_CleanupEnts()
 		ent->v.effects = (s32)ent->v.effects & ~EF_MUZZLEFLASH;
 }
 
+static s32 SV_Fit(f32 v, s32 lo, s32 hi)
+{ // a value as the message carries it: clamped, as wrapped it showed
+  // nonsense (-20 shells as 65516, 300 damage as a 44 flash)
+	s32 i = Q_ftoi(v);
+	return CLAMP(lo, i, hi);
+}
+
 void SV_WriteClientdataToMessage(edict_t *ent, sizebuf_t *msg)
 {
 	if(ent->v.dmg_take || ent->v.dmg_save){ // send a damage message
 		edict_t *other = PROG_TO_EDICT(ent->v.dmg_inflictor);
 		MSG_WriteByte(msg, svc_damage);
-		MSG_WriteByte(msg, ent->v.dmg_save);
-		MSG_WriteByte(msg, ent->v.dmg_take);
+		MSG_WriteByte(msg, SV_Fit(ent->v.dmg_save, 0, 255));
+		MSG_WriteByte(msg, SV_Fit(ent->v.dmg_take, 0, 255));
 		for(s32 i = 0; i < 3; i++)
 			MSG_WriteCoord(msg, other->v.origin[i] + 
 		   0.5*(other->v.mins[i] + other->v.maxs[i]), sv.protocolflags);
@@ -533,20 +543,27 @@ void SV_WriteClientdataToMessage(edict_t *ent, sizebuf_t *msg)
 		if(ent->v.punchangle[i]) bits |= (SU_PUNCH1<<i);
 		if(ent->v.velocity[i]) bits |= (SU_VELOCITY1<<i);
 	}
-	if(ent->v.weaponframe) bits |= SU_WEAPONFRAME;
-	if(ent->v.armorvalue) bits |= SU_ARMOR;
+	s32 hi = sv.protocol == PROTOCOL_NETQUAKE ? 255 : 65535; // 15: a byte
+	s32 frame = SV_Fit(ent->v.weaponframe, 0, hi);
+	s32 armor = SV_Fit(ent->v.armorvalue, 0, hi);
+	s32 ammo = SV_Fit(ent->v.currentammo, 0, hi);
+	s32 shells = SV_Fit(ent->v.ammo_shells, 0, hi);
+	s32 nails = SV_Fit(ent->v.ammo_nails, 0, hi);
+	s32 rockets = SV_Fit(ent->v.ammo_rockets, 0, hi);
+	s32 cells = SV_Fit(ent->v.ammo_cells, 0, hi);
+	if(frame) bits |= SU_WEAPONFRAME;
+	if(armor) bits |= SU_ARMOR;
 	bits |= SU_WEAPON;
 	if(sv.protocol != PROTOCOL_NETQUAKE){
 		if(bits & SU_WEAPON && SV_ModelIndex(PR_GetString
 			(ent->v.weaponmodel)) & 0xFF00) bits |= SU_WEAPON2;
-		if((s32)ent->v.armorvalue & 0xFF00) bits |= SU_ARMOR2;
-		if((s32)ent->v.currentammo & 0xFF00) bits |= SU_AMMO2;
-		if((s32)ent->v.ammo_shells & 0xFF00) bits |= SU_SHELLS2;
-		if((s32)ent->v.ammo_nails & 0xFF00) bits |= SU_NAILS2;
-		if((s32)ent->v.ammo_rockets & 0xFF00) bits |= SU_ROCKETS2;
-		if((s32)ent->v.ammo_cells & 0xFF00) bits |= SU_CELLS2;
-		if(bits & SU_WEAPONFRAME && (s32)ent->v.weaponframe & 0xFF00)
-						bits |= SU_WEAPONFRAME2;
+		if(armor & 0xFF00) bits |= SU_ARMOR2;
+		if(ammo & 0xFF00) bits |= SU_AMMO2;
+		if(shells & 0xFF00) bits |= SU_SHELLS2;
+		if(nails & 0xFF00) bits |= SU_NAILS2;
+		if(rockets & 0xFF00) bits |= SU_ROCKETS2;
+		if(cells & 0xFF00) bits |= SU_CELLS2;
+		if(frame & 0xFF00) bits |= SU_WEAPONFRAME2;
 		if(bits & SU_WEAPON && ent->alpha != ENTALPHA_DEFAULT)
 						bits |= SU_WEAPONALPHA;
 		if(bits >= 65536) bits |= SU_EXTEND1;
@@ -556,25 +573,28 @@ void SV_WriteClientdataToMessage(edict_t *ent, sizebuf_t *msg)
 	MSG_WriteShort(msg, bits);
 	if(bits & SU_EXTEND1) MSG_WriteByte(msg, bits>>16);
 	if(bits & SU_EXTEND2) MSG_WriteByte(msg, bits>>24);
-	if(bits & SU_VIEWHEIGHT) MSG_WriteChar(msg, ent->v.view_ofs[2]);
-	if(bits & SU_IDEALPITCH) MSG_WriteChar(msg, ent->v.idealpitch);
+	if(bits & SU_VIEWHEIGHT)
+		MSG_WriteChar(msg, SV_Fit(ent->v.view_ofs[2], -128, 127));
+	if(bits & SU_IDEALPITCH)
+		MSG_WriteChar(msg, SV_Fit(ent->v.idealpitch, -128, 127));
+	// velocity past 2047 (mods raise sv_maxvelocity) wrapped the bob
 	for(s32 i = 0; i < 3; i++){
-		if(bits & (SU_PUNCH1<<i))
-			MSG_WriteChar(msg, ent->v.punchangle[i]);
-		if(bits & (SU_VELOCITY1<<i))
-			MSG_WriteChar(msg, Q_ftoi(ent->v.velocity[i]/16));
+		if(bits & (SU_PUNCH1<<i)) MSG_WriteChar(msg,
+			SV_Fit(ent->v.punchangle[i], -128, 127));
+		if(bits & (SU_VELOCITY1<<i)) MSG_WriteChar(msg,
+			SV_Fit(ent->v.velocity[i] / 16, -128, 127));
 	}
 	MSG_WriteLong(msg, items); // [always sent] if(bits & SU_ITEMS)
-	if(bits & SU_WEAPONFRAME) MSG_WriteByte(msg, ent->v.weaponframe);
-	if(bits & SU_ARMOR) MSG_WriteByte(msg, ent->v.armorvalue);
+	if(bits & SU_WEAPONFRAME) MSG_WriteByte(msg, frame);
+	if(bits & SU_ARMOR) MSG_WriteByte(msg, armor);
 	if(bits & SU_WEAPON)
 	    MSG_WriteByte(msg, SV_ModelIndex(PR_GetString(ent->v.weaponmodel)));
-	MSG_WriteShort(msg, ent->v.health);
-	MSG_WriteByte(msg, ent->v.currentammo);
-	MSG_WriteByte(msg, ent->v.ammo_shells);
-	MSG_WriteByte(msg, ent->v.ammo_nails);
-	MSG_WriteByte(msg, ent->v.ammo_rockets);
-	MSG_WriteByte(msg, ent->v.ammo_cells);
+	MSG_WriteShort(msg, SV_Fit(ent->v.health, -32768, 32767));
+	MSG_WriteByte(msg, ammo);
+	MSG_WriteByte(msg, shells);
+	MSG_WriteByte(msg, nails);
+	MSG_WriteByte(msg, rockets);
+	MSG_WriteByte(msg, cells);
 	if(standard_quake){ MSG_WriteByte(msg, ent->v.weapon); }
 	else{ // the client always reads this byte, even with no weapon bit set
 		u32 w = (s32)ent->v.weapon, i = 0;
@@ -583,13 +603,13 @@ void SV_WriteClientdataToMessage(edict_t *ent, sizebuf_t *msg)
 	}
 	if(bits & SU_WEAPON2) MSG_WriteByte(msg,
 			SV_ModelIndex(PR_GetString(ent->v.weaponmodel)) >> 8);
-	if(bits & SU_ARMOR2) MSG_WriteByte(msg, (s32)ent->v.armorvalue >> 8);
-	if(bits & SU_AMMO2) MSG_WriteByte(msg, (s32)ent->v.currentammo >> 8);
-	if(bits & SU_SHELLS2) MSG_WriteByte(msg, (s32)ent->v.ammo_shells >> 8);
-	if(bits & SU_NAILS2) MSG_WriteByte(msg, (s32)ent->v.ammo_nails >> 8);
-	if(bits & SU_ROCKETS2)MSG_WriteByte(msg, (s32)ent->v.ammo_rockets >> 8);
-	if(bits & SU_CELLS2) MSG_WriteByte(msg, (s32)ent->v.ammo_cells >> 8);
-	if(bits & SU_WEAPONFRAME2)MSG_WriteByte(msg,(s32)ent->v.weaponframe>>8);
+	if(bits & SU_ARMOR2) MSG_WriteByte(msg, armor >> 8);
+	if(bits & SU_AMMO2) MSG_WriteByte(msg, ammo >> 8);
+	if(bits & SU_SHELLS2) MSG_WriteByte(msg, shells >> 8);
+	if(bits & SU_NAILS2) MSG_WriteByte(msg, nails >> 8);
+	if(bits & SU_ROCKETS2) MSG_WriteByte(msg, rockets >> 8);
+	if(bits & SU_CELLS2) MSG_WriteByte(msg, cells >> 8);
+	if(bits & SU_WEAPONFRAME2) MSG_WriteByte(msg, frame >> 8);
 	if(bits & SU_WEAPONALPHA) MSG_WriteByte(msg, ent->alpha);
 }
 
