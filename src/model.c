@@ -1966,6 +1966,41 @@ static f32 *Mod_SurfVertex(model_t *mod, msurface_t *s, s32 i)
 		.position;
 }
 
+// The compilers round node boxes toward zero (id's qbsp stores shorts), so a
+// face can stick out of its node's box by up to a unit. The world walk drops
+// a view plane for a node wholly inside it, and a face that crosses the plane
+// then puts its edges in the edge cache unclipped. A face beside it that is
+// clipped by the left plane takes them from there, never sees where it
+// crosses that plane, and makes its left edge from a vertex an earlier face
+// left (R_EmitFace). Grows the boxes of node and the nodes below it to hold
+// their faces.
+static void Mod_GrowNodeBoxes(model_t *mod, mnode_t *node)
+{
+	f32 *b = node->minmaxs;
+	for(u32 i = 0; i < node->numsurfaces; i++){
+		if(node->firstsurface + i >= (u32)mod->numsurfaces)
+			break;
+		msurface_t *s = &mod->surfaces[node->firstsurface + i];
+		for(s32 j = 0; j < s->numedges; j++){
+			f32 *v = Mod_SurfVertex(mod, s, j);
+			for(s32 k = 0; k < 3; k++){
+				b[k] = q_min(b[k], v[k]);
+				b[3 + k] = q_max(b[3 + k], v[k]);
+			}
+		}
+	}
+	for(s32 c = 0; c < 2; c++){
+		mnode_t *child = node->children[c];
+		if(child->contents < 0)
+			continue;
+		Mod_GrowNodeBoxes(mod, child);
+		for(s32 k = 0; k < 3; k++){
+			b[k] = q_min(b[k], child->minmaxs[k]);
+			b[3 + k] = q_max(b[3 + k], child->minmaxs[3 + k]);
+		}
+	}
+}
+
 typedef struct { s32 leaf; msurface_t *surf; } relistent_t;
 typedef struct {
 	relistent_t *e; // a face for a leaf to list
@@ -2459,6 +2494,9 @@ visdone:
 	free(mod_lumpbuf); // all lumps are in
 	mod_lumpbuf = NULL;
 	mod_lumpsize = 0;
+	s32 head = mod->submodels[0].headnode[0];
+	if(head >= 0 && head < mod->numnodes)
+		Mod_GrowNodeBoxes(mod, mod->nodes + head);
 	Mod_RelistFaces(mod);
 	Mod_FindVisOrphans(mod);
 	Mod_MakeHull0();
