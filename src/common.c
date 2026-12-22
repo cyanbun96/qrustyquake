@@ -286,15 +286,12 @@ f32 MSG_ReadFloat()
 }
 
 const c8 *MSG_ReadString()
-{
+{ // read to its end: what doesn't fit is dropped, as left in the message
+  // it was read as the next messages ("Illegible server message")
 	static c8 string[2048];
 	size_t l = 0;
-	do{
-		s32 c = MSG_ReadByte();
-		if(c == -1 || c == 0) break;
-		string[l] = c;
-		l++;
-	}while(l < sizeof(string) - 1);
+	for(s32 c; (c = MSG_ReadByte()) != -1 && c;)
+		if(l < sizeof(string) - 1) string[l++] = c;
 	string[l] = 0;
 	return string;
 }
