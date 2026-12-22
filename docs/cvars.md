@@ -17,7 +17,7 @@ Console commands and command-line options are not covered here.
 | QuakeSpasm | QuakeSpasm, including what it took from FitzQuake; Ironwail has these too | 36 |
 | QSS, Ironwail | QuakeSpasm-Spiked and Ironwail | 2 |
 | Ironwail | Ironwail only | 15 |
-| Qrusty | none of WinQuake, QuakeSpasm 0.97, QuakeSpasm-Spiked, Ironwail 0.8.3 and Mark V | 89 |
+| Qrusty | none of WinQuake, QuakeSpasm 0.97, QuakeSpasm-Spiked, Ironwail 0.8.3 and Mark V | 90 |
 
 Where a cvar from another port works differently or has another default, its description says so.
 
@@ -254,6 +254,7 @@ Translucency needs a map compiled for it, or `r_novis 1`.
 | `r_particlescale` | `0` | yes | Graphics → Particles → Scale | Qrusty | Multiplies the particle size. 0 Auto. |
 | `r_particlesize` | `0` | yes | Graphics → Particles → Size | Qrusty | Fixed particle size in pixels, before `r_particlescale`. 0 Auto, by distance. |
 | `r_particlealpha` | `1` | yes | Graphics → Particles → Alpha | Qrusty | Opacity of particles, 0 to 1. |
+| `r_maxparticles` | `2048` | yes |  | Qrusty | Size of the particle pool, 512 to 1048576. A change clears the particles on screen. `-particles <n>` sets it at startup, over the saved value. QSS's FTE particles have their own, `r_part_maxparticles`. |
 
 ## Interpolation
 

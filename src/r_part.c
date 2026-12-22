@@ -7,17 +7,29 @@ static particle_t *active_particles, *free_particles;
 static particle_t *particles;
 static s32 r_numparticles;
 
+static void R_MaxParticles(cvar_t *var)
+{ // the pool, on the heap so it can be resized; the live particles go
+	s32 n = Q_ftoi(var->value);
+	n = CLAMP(512, n, 1 << 20);
+	if(n != var->value){ Cvar_SetValue(var->name, n); return; }
+	particle_t *p = realloc(particles, n * sizeof(particle_t));
+	if(!p) Sys_Error("R_MaxParticles: realloc() failed on %d", n);
+	particles = p;
+	r_numparticles = n;
+	R_ClearParticles();
+}
+
 void R_InitParticles()
 {
-	s32 i = COM_CheckParm("-particles");
-	if(i){
-		r_numparticles = (s32)(atoi(com_argv[i + 1]));
-		if(r_numparticles < 512)
-			r_numparticles = 512;
-	}else
-		r_numparticles = 2048;
-	particles = (particle_t *)
-		Hunk_AllocName(r_numparticles*sizeof(particle_t), "particles");
+	Cvar_RegisterVariable(&r_maxparticles);
+	Cvar_SetCallback(&r_maxparticles, R_MaxParticles);
+	s32 i = COM_CheckParm("-particles"); // the default, and over a saved
+	if(i && i < com_argc - 1){ // value: after quake.rc runs config.cfg
+		s32 n = atoi(com_argv[i + 1]);
+		Cvar_SetValue(r_maxparticles.name, n);
+		Cbuf_AddText(va("r_maxparticles %d\n", n));
+	}
+	if(!particles) R_MaxParticles(&r_maxparticles);
 }
 
 void R_EntityParticles(entity_t *ent)

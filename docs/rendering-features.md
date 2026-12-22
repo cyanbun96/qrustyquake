@@ -392,9 +392,9 @@ Clobbered mipmaps are rebuilt at any setting. `r_rebuildmips 1` rebuilds every t
 - `r_particlescale`: a multiplier on either size;
 - `r_particlealpha`: one opacity for all particles, through the mixing table or the stipple.
 
-They're z-tested and write z, so they hide behind walls and fences and get fogged by their own depth. `-particles <n>` on the command line sets the pool size, 512 at least, 2048 by default. Trails are emitted by time, at most 72 times a second, as in Ironwail, so higher frame rates don't fill the pool with trail particles, and the brightfield effect (`EF_BRIGHTFIELD`) draws each set of particles once. See [cvars.md](cvars.md#particles).
+They're z-tested and write z, so they hide behind walls and fences and get fogged by their own depth. `r_maxparticles` sets the pool size, 512 to 1048576, 2048 by default, and `-particles <n>` sets it at startup. Trails are emitted by time, at most 72 times a second, as in Ironwail, so higher frame rates don't fill the pool with trail particles, and the brightfield effect (`EF_BRIGHTFIELD`) draws each set of particles once. See [cvars.md](cvars.md#particles).
 
-**Limits.** One alpha for all particles; mods can't give particles their own size or opacity. Busy scenes can still run out of the 2048: a scene with 74 gibbed grunts needs about 16,000.
+**Limits.** One alpha for all particles; mods can't give particles their own size or opacity. Busy scenes can run out of the default 2048: a scene with 74 gibbed grunts needs about 16,000, which `r_maxparticles 16384` covers.
 
 ## K. Custom palettes and layers
 
