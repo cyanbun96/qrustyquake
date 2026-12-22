@@ -156,7 +156,7 @@ void Con_LogCenterPrint(const c8 *str)
 		return; //ignore duplicates
 	if(cl.gametype == GAME_DEATHMATCH && con_logcenterprint.value != 2)
 		return; //don't log in deathmatch
-	strcpy(con_lastcenterstring, str);
+	SDL_strlcpy(con_lastcenterstring, str, sizeof(con_lastcenterstring));
 	if(con_logcenterprint.value){
 		bool trailing_newline = *str && str[strlen(str) - 1] == '\n';
 		Con_Printf("%s", Con_Quakebar(con_linewidth-1));
