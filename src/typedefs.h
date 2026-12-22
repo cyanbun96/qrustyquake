@@ -1276,6 +1276,9 @@ typedef struct {
 	server_state_t state; // some actions are only valid during load
 	sizebuf_t datagram;
 	u8 datagram_buf[MAX_DATAGRAM];
+	s32 datagram_cuts[MAX_DATAGRAM / 16]; // where sounds and particles
+	s32 num_datagram_cuts; // end: the datagram can be cut there, between
+		// whole messages, for a client without room for all of it
 	sizebuf_t reliable_datagram;
 	u8 reliable_datagram_buf[MAX_DATAGRAM];
 	sizebuf_t *signon;

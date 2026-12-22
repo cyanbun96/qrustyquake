@@ -129,6 +129,12 @@ Sys_Error("Bad protocol version request %i. Accepted values: %i, %i, %i.",
 	Sys_Printf("Server using protocol %i(%s)\n", sv_protocol, p);
 }
 
+static void SV_DatagramCut()
+{ // a sound or particle written: the datagram is whole up to here
+	if(sv.num_datagram_cuts < (s32)Q_COUNTOF(sv.datagram_cuts))
+		sv.datagram_cuts[sv.num_datagram_cuts++] = sv.datagram.cursize;
+}
+
 void SV_StartParticle(vec3_t org, vec3_t dir, s32 color, s32 count)
 { // Make sure the event gets sent to all clients
 	if(sv.datagram.cursize > MAX_DATAGRAM-18) return;
@@ -144,6 +150,7 @@ void SV_StartParticle(vec3_t org, vec3_t dir, s32 color, s32 count)
 	}
 	MSG_WriteByte(&sv.datagram, count);
 	MSG_WriteByte(&sv.datagram, color);
+	SV_DatagramCut();
 }
 
 // Each entity can have eight independant sound sources, like voice,
@@ -205,6 +212,7 @@ void SV_StartSound(edict_t *entity, s32 channel, const c8 *sample, s32 volume,
 	for(s32 i = 0; i < 3; i++)
 		MSG_WriteCoord(&sv.datagram, entity->v.origin[i]+0.5*
 			(entity->v.mins[i]+entity->v.maxs[i]),sv.protocolflags);
+	SV_DatagramCut();
 }
 
 void SV_LocalSound(client_t *client, const c8 *sample)
@@ -324,7 +332,11 @@ void SV_CheckForNewClients()
 	}
 }
 
-void SV_ClearDatagram(){ SZ_Clear(&sv.datagram); }
+void SV_ClearDatagram()
+{
+	SZ_Clear(&sv.datagram);
+	sv.num_datagram_cuts = 0;
+}
 
 // The PVS must include a small area around the client to allow head bobbing
 // or other small motion on the client side. Otherwise, a bob might cause an
@@ -606,9 +618,13 @@ bool SV_SendClientDatagram(client_t *client)
 		if(msg.cursize > msg.maxsize) return 1; // none this frame
 	}
 	SV_WriteEntitiesToClient(client->edict, &msg);
-	// copy the server datagram if there is space
-	if(msg.cursize + sv.datagram.cursize < msg.maxsize)
-		SZ_Write(&msg, sv.datagram.data, sv.datagram.cursize);
+	// copy the server datagram if there is space, else as much of it as
+	// fits, up to the end of a sound or particle: entities filling the
+	// room took all of a frame's sounds (10kknights)
+	s32 n = sv.datagram.cursize;
+	for(s32 i = sv.num_datagram_cuts; n && msg.cursize + n >= msg.maxsize;)
+		n = i ? sv.datagram_cuts[--i] : 0;
+	SZ_Write(&msg, sv.datagram.data, n);
 	// send the datagram
 	if(NET_SendUnreliableMessage(client->netconnection, &msg) == -1){
 		SV_DropClient(1);// if the message couldn't send, kick off
