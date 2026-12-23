@@ -435,9 +435,7 @@ Cmd_AddCommand2(cmdname,func,src_server) //command came from a server
 #define QUANT(x) (((x) * (LIT_LUT_RES - 1)) / 255)
 #define VERSION 1.03                                               // quakedef.h
 #define GAMENAME "id1"
-#define CMDLINE_LENGTH 256
 #define CACHE_SIZE 32 // used to align key data structures
-#define MAX_NUM_ARGVS 50
 #define PITCH 0 // up / down
 #define YAW 1 // left / right
 #define ROLL 2 // fall over

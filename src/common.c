@@ -47,7 +47,7 @@ static bool com_modified; // set 1 if using non-id files
 static cache_user_t *loadcache;
 static localization_t localization;
 static bool fitzmode;
-static c8 com_cmdline[CMDLINE_LENGTH];
+static c8 *com_cmdline = "";
 
 void COM_CloseFile(s32 h);
 void ClearLink(link_t *l){ l->prev = l->next = l; } // used for new headnodes
@@ -650,20 +650,24 @@ Sys_Error("You must have the registered version to use modified games.\n\n"
 
 
 void COM_InitArgv(s32 argc, c8 **argv)
-{ // reconstitute the command line for the cmdline externally visible cvar
-	s32 n = 0;
-	for(s32 j = 0; (j<MAX_NUM_ARGVS) && (j< argc); j++){
-		s32 i = 0;
-		while((n < (CMDLINE_LENGTH - 1)) && argv[j][i])
-			com_cmdline[n++] = argv[j][i++];
-		if(n < (CMDLINE_LENGTH - 1))
-			com_cmdline[n++] = ' ';
-		else break;
+{ // reconstitute the command line for the cmdline externally visible cvar,
+  // all of it: the + commands are read from there
+	size_t len = 1;
+	for(s32 j = 0; j < argc; j++)
+		len += strlen(argv[j]) + 1;
+	c8 *s = com_cmdline = malloc(len);
+	c8 **largv = malloc((argc + 1) * sizeof(*largv));
+	if(!s || !largv) Sys_Error("COM_InitArgv: out of memory");
+	for(s32 j = 0; j < argc; j++){
+		size_t l = strlen(argv[j]);
+		memcpy(s, argv[j], l);
+		s += l;
+		*s++ = ' ';
 	}
-	if(n > 0 && com_cmdline[n-1] == ' ') com_cmdline[n-1] = 0;
+	*s = 0;
+	if(s > com_cmdline) s[-1] = 0;
 	Con_Printf("Command line: %s\n", com_cmdline);
-	static c8 *largv[MAX_NUM_ARGVS + 1];
-	for(com_argc=0; (com_argc<MAX_NUM_ARGVS)&&(com_argc<argc); com_argc++){
+	for(com_argc = 0; com_argc < argc; com_argc++){
 		largv[com_argc] = argv[com_argc];
 		if(!strcmp("-safe", argv[com_argc]))
 			safemode = 1;

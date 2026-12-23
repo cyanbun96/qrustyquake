@@ -116,8 +116,10 @@ void Cbuf_Execute()
 // quake +prog jctest.qp +cmd amlev1
 // quake -nosound +cmd amlev1
 void Cmd_StuffCmds_f() // Script Commands
-{
-	c8 cmds[CMDLINE_LENGTH];
+{ // as long as the command line at most: a + and the space before it
+  // become "; "
+	c8 *cmds = malloc(strlen(cmdline.string) + 1);
+	if(!cmds) Sys_Error("Cmd_StuffCmds_f: out of memory");
 	s32 plus = 0; // On Unix, argv[0] is command name
 	s32 j = 0;
 	for(s32 i = 0; cmdline.string[i]; i++){
@@ -134,6 +136,7 @@ void Cmd_StuffCmds_f() // Script Commands
 	}
 	cmds[j] = 0;
 	Cbuf_InsertText(cmds);
+	free(cmds);
 }
 
 void Cmd_Exec_f()
