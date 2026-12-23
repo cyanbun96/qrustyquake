@@ -666,6 +666,7 @@ Cmd_AddCommand2(cmdname,func,src_server) //command came from a server
 #define NUM_MIPS 4                                                   // d_init.c
 #define PAINTBUFFER_SIZE 2048                                       // snd_mix.c
 #define SAVEGAME_VERSION 5                                         // host_cmd.c
+#define UNSET_STYLES "// unset lightstyles"
 #define EXTRA_EFRAGS 128                                            // r_efrag.c
 #define sound_nominal_clip_dist 1000.0                              // snd_dma.c
 #define MAX_SFX 1024

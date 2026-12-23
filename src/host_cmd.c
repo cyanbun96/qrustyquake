@@ -359,15 +359,28 @@ if(svs.maxclients != 1){ Con_Printf("Can't save multiplayer games.\n"); return;}
 	fprintf(f, "%i\n", SAVEGAME_VERSION);
 	Host_SavegameComment(comment);
 	fprintf(f, "%s\n", comment);
-	for(s32 i = 0; i < NUM_SPAWN_PARMS; i++)
-		fprintf(f, "%f\n", svs.clients->spawn_parms[i]);
-	fprintf(f, "%d\n", current_skill);
+	c8 num[64];
+	for(s32 i = 0; i < NUM_SPAWN_PARMS; i++){
+		PR_SaveFloat(num, sizeof(num), svs.clients->spawn_parms[i], 9);
+		fprintf(f, "%s\n", num);
+	}
+	// the skill cvar, not the level's: a start map's choice outlives loads
+	fprintf(f, "%d\n", CLAMP(0, (s32)(skill.value + 0.5), 3));
 	fprintf(f, "%s\n", sv.name);
-	fprintf(f, "%f\n", qcvm->time);
+	PR_SaveFloat(num, sizeof(num), qcvm->time, 17);
+	fprintf(f, "%s\n", num);
 	for(s32 i = 0; i < MAX_LIGHTSTYLES; i++){ // write the light styles
-		if(sv.lightstyles[i]) fprintf(f, "%s\n", sv.lightstyles[i]);
+		if(sv.lightstyles[i] && *sv.lightstyles[i])
+			fprintf(f, "%s\n", sv.lightstyles[i]);
 		else fprintf(f, "m\n");
 	}
+	// a style nobody set draws at 256, "m" at 264: list them in a comment,
+	// which other loaders skip
+	fputs(UNSET_STYLES, f);
+	for(s32 i = 0; i < MAX_LIGHTSTYLES; i++)
+		if(!sv.lightstyles[i] || !*sv.lightstyles[i])
+			fprintf(f, " %i", i);
+	fprintf(f, "\n");
 	ED_WriteGlobals(f);
 	for(s32 i = 0; i < qcvm->num_edicts; i++){
 		ED_Write(f, EDICT_NUM(i));
@@ -455,8 +468,8 @@ if(Cmd_Argc() != 2){ Con_Printf("load <savename> : load a game\n"); return; }
 	ok = ok && fscanf(f, "%f\n", &tfloat) == 1;
 	c8 mapname[MAX_QPATH];
 	ok = ok && fscanf(f, "%63s\n", mapname) == 1;
-	f32 time;
-	ok = ok && fscanf(f, "%f\n", &time) == 1;
+	f64 time;
+	ok = ok && fscanf(f, "%lf\n", &time) == 1;
 	if(!ok){ // a name too long for mapname leaves the rest where time goes
 		fclose(f);
 		Con_Printf("ERROR: %s has a bad header.\n", name);
@@ -494,6 +507,15 @@ if(Cmd_Argc() != 2){ Con_Printf("load <savename> : load a game\n"); return; }
 	text[fread(text, 1, len, f)] = 0;
 	fclose(f);
 	const c8 *data = text;
+	if(!strncmp(data, UNSET_STYLES, sizeof(UNSET_STYLES) - 1)){
+		data += sizeof(UNSET_STYLES) - 1;
+		for(c8 *end; *data == ' '; data = end){
+			s32 n = strtol(data, &end, 10);
+			if(end == data) break;
+			if(n >= 0 && n < MAX_LIGHTSTYLES)
+				sv.lightstyles[n] = 0;
+		}
+	}
 	s32 entnum = -1; // -1 is the globals
 	while((data = COM_Parse(data)) && com_token[0]){
 		if(strcmp(com_token,"{"))Sys_Error("First token isn't a brace");
@@ -505,7 +527,7 @@ if(Cmd_Argc() != 2){ Con_Printf("load <savename> : load a game\n"); return; }
 				memset(ent, 0, qcvm->edict_size);
 				ent->baseline.scale = ENTSCALE_DEFAULT;
 			}
-			data = ED_ParseEdict(data, ent);
+			data = ED_ParseEdict(data, ent, 1);
 			if(!ent->free) // link it into the bsp tree
 				SV_LinkEdict(ent, false);
 		}
@@ -697,7 +719,9 @@ void Host_Color_f()
 		return;
 	}
 	host_client->colors = playercolor;
-	host_client->edict->v.team = bottom + 1;
+	// the color sent at signon would overwrite a loaded game's team
+	if(!sv.loadgame || host_client->spawned)
+		host_client->edict->v.team = bottom + 1;
 	// send notification to all clients
 	MSG_WriteByte(&sv.reliable_datagram, svc_updatecolors);
 	MSG_WriteByte(&sv.reliable_datagram, host_client - svs.clients);

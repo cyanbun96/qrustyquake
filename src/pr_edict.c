@@ -22,6 +22,7 @@ const s32 type_size[NUM_TYPE_SIZES] = {
 };
 static ddef_t *ED_FieldAtOfs(s32 ofs);
 static bool ED_ParseEpair(void *base, ddef_t *key, const char *s, bool zoned);
+static bool ed_save; // the text parsed is a save's, not a map's
 
 static void PR_HashInit(prhashtable_t *table, s32 capacity, const c8 *name)
 {
@@ -83,6 +84,17 @@ void PR_ClearEngineString(s32 num)
 	}
 }
 
+// A float as saves write it: %f where that reads back exactly and is short,
+// else the fewest digits that do (9 hold any f32, 17 any f64). %f turns small
+// values to 0 and loses bits under 16 or so; every loader's atof reads both
+void PR_SaveFloat(c8 *s, size_t n, f64 v, s32 digits)
+{
+	snprintf(s, n, "%f", v);
+	for(s32 p = 1; p <= digits && (strlen(s) > 16 || (digits > 9 ?
+			atof(s) != v : (f32)atof(s) != (f32)v)); p++)
+		snprintf(s, n, "%.*g", p, v);
+}
+
 // (etype_t type, eval_t *val)
 // Returns a string describing *data in a type specific manner
 // Easier to parse than PR_ValueString
@@ -112,12 +124,14 @@ static const c8 *PR_UglyValueString(s32 type, eval_t *val)
 	snprintf(line, sizeof(line), "void");
 	break;
     case ev_float:
-	snprintf(line, sizeof(line), "%f", val->_float);
+	PR_SaveFloat(line, sizeof(line), val->_float, 9);
 	break;
-    case ev_vector:
-	snprintf(line, sizeof(line), "%f %f %f", val->vector[0],
-						val->vector[1], val->vector[2]);
-	break;
+    case ev_vector:{
+	c8 v[3][32];
+	for(s32 i = 0; i < 3; i++)
+		PR_SaveFloat(v[i], sizeof(v[i]), val->vector[i], 9);
+	snprintf(line, sizeof(line), "%s %s %s", v[0], v[1], v[2]);
+	break;}
     default:
 	snprintf(line, sizeof(line), "bad type %i", type);
 	break;
@@ -638,6 +652,18 @@ void ED_Print(edict_t *ed)
 }
 
 
+// A key's value in a save, quoted. Backslashes doubled: every loader reads
+// "\\" back as one, and that's the only escape this one reads in a save
+static void ED_WriteValue(FILE *f, s32 type, eval_t *val)
+{
+	fputc('"', f);
+	for(const c8 *s = PR_UglyValueString(type, val); *s; s++){
+		if(*s == '\\') fputc('\\', f);
+		fputc(*s, f);
+	}
+	fputs("\"\n", f);
+}
+
 void ED_Write(FILE *f, edict_t *ed)
 { // For savegames
 	fprintf(f, "{\n");
@@ -656,7 +682,14 @@ void ED_Write(FILE *f, edict_t *ed)
 			if(v[j]) break;
 		if(j == type_size[type]) continue;
 		fprintf(f, "\"%s\" ", name);
-		fprintf(f, "\"%s\"\n", PR_UglyValueString(d->type,(eval_t *)v));
+		ED_WriteValue(f, d->type, (eval_t *)v);
+		// a builtin the progs has no name for is saved as "", the null
+		// function: its number goes in a key other loaders skip
+		if(type != ev_function) continue;
+		dfunction_t *fn = qcvm->functions + *v;
+		if(fn->first_statement < 0 && !*PR_GetString(fn->s_name))
+			fprintf(f, "\"_%s\" \"#%i\"\n", name,
+						-fn->first_statement);
 	}
 //johnfitz -- save entity alpha manually when progs.dat doesn't know about alpha
 	if(qcvm->extfields.alpha<0 && ed->alpha != ENTALPHA_DEFAULT)
@@ -730,15 +763,29 @@ void ED_WriteGlobals(FILE *f)
 			continue;
 		const c8 *name = PR_GetString(def->s_name);
 		fprintf(f, "\"%s\" ", name);
-		fprintf(f, "\"%s\"\n", PR_UglyValueString(type,
-					(eval_t *)&qcvm->globals[def->ofs]));
+		ED_WriteValue(f, type, (eval_t *)&qcvm->globals[def->ofs]);
 	}
 	fprintf(f, "}\n");
 }
 
+static ddef_t *ED_FindSaveGlobal(const c8 *name)
+{ // a function's local can have a saved global's name, and come first
+	ddef_t *def = ED_FindGlobal(name);
+	if(!def || def->type & DEF_SAVEGLOBAL)
+		return def;
+	for(s32 i = 0; i < qcvm->progs->numglobaldefs; i++){
+		ddef_t *d = &qcvm->globaldefs[i];
+		if(d->type & DEF_SAVEGLOBAL
+				&& !strcmp(PR_GetString(d->s_name), name))
+			return d;
+	}
+	return def;
+}
+
 const c8 *ED_ParseGlobals(const c8 *data)
-{
+{ // For savegames
 	c8 keyname[64];
+	ed_save = 1;
 	while(1){
 		data = COM_Parse(data); // parse key
 		if(com_token[0] == '}')
@@ -751,7 +798,7 @@ const c8 *ED_ParseGlobals(const c8 *data)
 			Host_Error("ED_ParseEntity: EOF without closing brace");
 		if(com_token[0] == '}')
 		    Host_Error("ED_ParseEntity: closing brace without data");
-		ddef_t *key = ED_FindGlobal(keyname);
+		ddef_t *key = ED_FindSaveGlobal(keyname);
 		if(!key){
 			Con_Printf("'%s' is not a global\n", keyname);
 			continue;
@@ -767,8 +814,10 @@ static string_t ED_NewString(const c8 *string)
 	s32 l = strlen(string) + 1;
 	c8 *new_p;
 	string_t num = PR_AllocString(l, &new_p);
+	// a save's strings are as they were but for what ED_WriteValue doubled
 	for(s32 i = 0; i < l; i++){
-		if(string[i] == '\\' && i < l-1){
+		if(string[i] == '\\'
+			&& (ed_save ? string[i + 1] == '\\' : i < l - 1)){
 			i++;
 			if(string[i] == 'n') *new_p++ = '\n';
 			else *new_p++ = '\\';
@@ -890,15 +939,29 @@ static bool ED_EngineKey(const c8 *key)
 	return 0;
 }
 
+static void ED_ParseBuiltin(edict_t *ent, const c8 *field, const c8 *s)
+{ // "_th_move" "#32" from ED_Write: a builtin the progs has no name for
+	ddef_t *key = ED_FindField(field);
+	if(!key || (key->type & ~DEF_SAVEGLOBAL) != ev_function || *s != '#')
+		return;
+	s32 n = atoi(s + 1);
+	for(s32 i = 1; n > 0 && i < qcvm->progs->numfunctions; i++)
+		if(qcvm->functions[i].first_statement == -n){
+			*(func_t *)((s32 *)&ent->v + key->ofs) = i;
+			return;
+		}
+}
+
 // Parses an edict out of the given string, returning the new position
 // ed should be a properly initialized empty edict.
 // Used for initial level load and for savegames.
-const c8 *ED_ParseEdict(const c8 *data, edict_t *ent)
+const c8 *ED_ParseEdict(const c8 *data, edict_t *ent, bool save)
 {
 	ddef_t *key;
 	c8 keyname[256];
 	bool anglehack;
 	bool init = false;
+	ed_save = save;
 	// clear it
 	if(ent != qcvm->edicts) // hack
 		memset(&ent->v, 0, qcvm->progs->entityfields * 4);
@@ -937,8 +1000,10 @@ const c8 *ED_ParseEdict(const c8 *data, edict_t *ent)
 		init = true;
 		// keynames with a leading underscore are used for utility
 		// comments, and are immediately discarded by quake
-		if(keyname[0] == '_')
+		if(keyname[0] == '_'){
+			if(save) ED_ParseBuiltin(ent, keyname + 1, com_token);
 			continue;
+		}
 //johnfitz -- hack to support .alpha even when progs.dat doesn't know about it
 		if(!strcmp(keyname, "alpha"))
 			ent->alpha = ENTALPHA_ENCODE(atof(com_token));
@@ -988,7 +1053,7 @@ void ED_LoadFromFile(const c8 *data)
 			ent = EDICT_NUM(0);
 		else
 			ent = ED_Alloc();
-		data = ED_ParseEdict(data, ent);
+		data = ED_ParseEdict(data, ent, 0);
 		if(!ent->v.classname){
 			Con_DPrintf("No classname for:\n");
 			ED_Print(ent);
