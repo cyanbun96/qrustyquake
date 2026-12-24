@@ -88,6 +88,8 @@ EX bool coccl_enable;
 EX bool r_bmodel_occ_active; // brush entity occlusion is on this frame
 EX bool r_ent_occ_active; // alias entity occlusion is on this frame
 EX bool r_bmodel_occ_faces; // test the faces of the brush entity being drawn
+EX bool r_bcross; // the brush entity being drawn overlaps another one
+EX u8 r_crossrow[MAXHEIGHT]; // rows where brush faces may cross, R_NextCross
 EX s32 r_bmodels_occluded, r_bmodel_faces_occluded;
 EX Q_TLS s32 r_nodes_occluded;
 EX s32 r_worldpass; // counts R_RenderWorld calls, see mleaf_t keypass

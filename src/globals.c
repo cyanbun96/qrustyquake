@@ -73,6 +73,8 @@ bool coccl_enable = 0;
 bool r_bmodel_occ_active = 0;
 bool r_ent_occ_active = 0;
 bool r_bmodel_occ_faces = 0;
+bool r_bcross;
+u8 r_crossrow[MAXHEIGHT];
 s32 r_bmodels_occluded;
 s32 r_bmodel_faces_occluded;
 Q_TLS s32 r_nodes_occluded;

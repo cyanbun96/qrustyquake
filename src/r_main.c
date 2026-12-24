@@ -1034,6 +1034,122 @@ static void R_DrawBrushEntity(vec3_t oldorigin)
 	R_RestoreWorldView(oldorigin);
 }
  
+// Where brush entities overlap, a face of one can cross a face of the other in
+// the middle of a span, and the edge sort has to look for that (R_NextCross).
+// The crossing is a point in both of their boxes, so it can only be on the
+// rows the box they overlap in covers on the screen. Those are marked in
+// r_crossrow, and the entities that overlap others get r_bcross.
+typedef struct { f32 b[6]; bool cross; } crossent_t;
+static crossent_t *r_crossents; // by visedict
+static s32 *r_crossorder;
+static s32 r_crosscap;
+static bool r_crossmarked; // rows to clear
+
+static s32 R_CrossOrder(const void *a, const void *b)
+{
+	f32 x = r_crossents[*(const s32 *)a].b[0];
+	f32 y = r_crossents[*(const s32 *)b].b[0];
+	return (x > y) - (x < y);
+}
+
+// The same model in the same place: faces that lie on each other's
+static bool R_CrossTwin(const entity_t *a, const entity_t *b)
+{
+	return a->model == b->model && VectorCompare(a->origin, b->origin)
+		&& VectorCompare(a->angles, b->angles);
+}
+
+// The rows of the box on the screen with one around them, all of them if it
+// reaches the eye plane. 0 if it's behind or off the view.
+static bool R_CrossRows(const f32 *box, s32 *top, s32 *bottom)
+{
+	f32 u0 = FLT_MAX, u1 = -FLT_MAX, v0 = FLT_MAX, v1 = -FLT_MAX;
+	s32 behind = 0;
+	for(s32 i = 0; i < 8; i++){
+		vec3_t p, local, t;
+		for(s32 k = 0; k < 3; k++)
+			p[k] = box[(i >> k & 1) * 3 + k];
+		VectorSubtract(p, r_origin, local);
+		TransformVector(local, t);
+		if(t[2] < NEAR_CLIP){
+			behind++;
+			continue;
+		}
+		f32 zi = 1.0f / t[2];
+		f32 u = xcenter + xscale * zi * t[0];
+		f32 v = ycenter - yscale * zi * t[1];
+		u0 = q_min(u0, u); u1 = q_max(u1, u);
+		v0 = q_min(v0, v); v1 = q_max(v1, v);
+	}
+	if(behind == 8)
+		return 0;
+	const vrect_t *vr = &r_refdef.vrect;
+	f32 x0 = vr->x, y0 = vr->y;
+	f32 x1 = vr->x + vr->width - 1, y1 = vr->y + vr->height - 1;
+	if(behind){
+		*top = vr->y;
+		*bottom = vr->y + vr->height - 1;
+		return 1;
+	}
+	if(u0 > x1 + 1 || u1 < x0 - 1 || v0 > y1 + 1 || v1 < y0 - 1)
+		return 0;
+	*top = (s32)q_max(v0 - 1, y0);
+	*bottom = (s32)q_min(v1 + 1, y1);
+	return 1;
+}
+
+static void R_FindCrossings()
+{
+	if(r_crossmarked){
+		memset(r_crossrow, 0, sizeof(r_crossrow));
+		r_crossmarked = 0;
+	}
+	if(cl_numvisedicts > r_crosscap){
+		r_crosscap = cl_numvisedicts + 256;
+		free(r_crossents);
+		free(r_crossorder);
+		r_crossents = malloc(r_crosscap * sizeof(*r_crossents));
+		r_crossorder = malloc(r_crosscap * sizeof(*r_crossorder));
+		if(!r_crossents || !r_crossorder)
+			Sys_Error("R_FindCrossings: out of memory");
+	}
+	s32 n = 0;
+	for(s32 i = 0; i < cl_numvisedicts; i++){
+		entity_t *e = cl_visedicts[i];
+		r_crossents[i].cross = 0;
+		if(e->model->type != mod_brush)
+			continue;
+		R_BmodelWorldBounds(e, r_crossents[i].b);
+		r_crossorder[n++] = i;
+	}
+	if(n < 2)
+		return;
+	qsort(r_crossorder, n, sizeof(*r_crossorder), R_CrossOrder);
+	for(s32 i = 0; i < n; i++){ // along x, then the other two axes
+		crossent_t *a = &r_crossents[r_crossorder[i]];
+		for(s32 j = i + 1; j < n; j++){
+			crossent_t *b = &r_crossents[r_crossorder[j]];
+			if(b->b[0] >= a->b[3])
+				break;
+			f32 box[6];
+			bool apart = 0; // or only touching
+			for(s32 k = 0; k < 3; k++){
+				box[k] = q_max(a->b[k], b->b[k]);
+				box[3 + k] = q_min(a->b[3 + k], b->b[3 + k]);
+				apart |= box[k] >= box[3 + k];
+			}
+			s32 top, bottom;
+			if(apart || R_CrossTwin(cl_visedicts[r_crossorder[i]],
+					cl_visedicts[r_crossorder[j]]) ||
+					!R_CrossRows(box, &top, &bottom))
+				continue;
+			a->cross = b->cross = 1;
+			memset(r_crossrow + top, 1, bottom - top + 1);
+			r_crossmarked = 1;
+		}
+	}
+}
+
 static void R_DrawBEntitiesOnList()
 {
 	if(!r_drawentities.value)
@@ -1042,11 +1158,18 @@ static void R_DrawBEntitiesOnList()
 	VectorCopy(modelorg, oldorigin);
 	insubmodel = 1;
 	r_dlightframecount = r_framecount;
+	// the alpha pass draws whole spans that the z-buffer sorts out
+	bool cross = !r_alphapass;
+	if(cross)
+		R_FindCrossings();
 	for(s32 i = 0; i < cl_numvisedicts; i++){
 		currententity = cl_visedicts[i];
-		if(currententity->model->type == mod_brush)
-			R_DrawBrushEntity(oldorigin);
+		if(currententity->model->type != mod_brush)
+			continue;
+		r_bcross = cross && r_crossents[i].cross;
+		R_DrawBrushEntity(oldorigin);
 	}
+	r_bcross = 0;
 	insubmodel = 0;
 	cur_ent_alpha = 1;
 }

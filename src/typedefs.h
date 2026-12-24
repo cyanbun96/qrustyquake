@@ -482,6 +482,7 @@ typedef struct surf_s {
 	entity_t *entity;
 	f32 nearzi; // nearest 1/z on surface, for mipmapping
 	bool insubmodel;
+	bool cross; // may cross faces of another brush entity, R_NextCross
 	f32 d_ziorigin, d_zistepu, d_zistepv;
 } surf_t;
 typedef struct edge_s {

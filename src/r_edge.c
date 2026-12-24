@@ -42,7 +42,12 @@ typedef struct {
 	s64 ne_cap;
 	u32 *touched; // a band's surfaces with spans since its last draw band
 	s32 ntouched;
+	s64 xlim; // from this edge u on, the crossing at xc is due
+	s64 xc; // pixel where a face may get in front of the top, R_NextCross
+	entity_t *xent; // of the first face on the row that may cross
+	bool xmixed; // a face of another one that may cross came since
 } scan_t;
+#define XLIM_NONE INT64_MAX
 
 static scan_t r_scanmain;
 // With the workers, a bit per surface that got spans since the last flush, so
@@ -536,8 +541,11 @@ gotposition:
 	}
 }
 
-static inline void R_TrailingEdge(scan_t *sc, surf_t *surf, const edge_t *edge,
-		s32 mark)
+static void R_KeyFront(scan_t *sc, s64 x, s32 mark);
+
+// cross: the scan looks for crossings, see R_NextCross. Returns its xlim.
+Q_SIL s64 R_TrailingEdge(scan_t *sc, surf_t *surf, const edge_t *edge,
+		s32 mark, bool cross, s64 xlim)
 {
 	// don't generate a span if this is an inverted span, with the end edge
 	// preceding the start edge(that is, we haven't seen the start edge yet)
@@ -548,10 +556,24 @@ static inline void R_TrailingEdge(scan_t *sc, surf_t *surf, const edge_t *edge,
 				R_EmitSpan(sc, surf, surf->last_u, iu, mark);
 			// set last_u on the surface below
 			surf->next->last_u = iu;
+			if(cross){ // below the new top, the order of the
+				// leading edges may be stale: a face that
+				// crosses it can be in front of it by now
+				surf_t *next = surf->next;
+				surf->prev->next = next;
+				next->prev = surf->prev;
+				if(sc->xmixed && next->cross &&
+						next->next->key == next->key){
+					R_KeyFront(sc, iu, mark);
+					xlim = sc->xlim;
+				}
+				return xlim;
+			}
 		}
 		surf->prev->next = surf->next;
 		surf->next->prev = surf->prev;
 	}
+	return xlim;
 }
 
 // Is surf, whose leading edge this is, in front of surf2 on the pixels it
@@ -568,6 +590,113 @@ static inline bool R_BmodelSurfInFront(const scan_t *sc, const edge_t *edge,
 	f64 newzi = surf->d_ziorigin + fv*surf->d_zistepv + fu*surf->d_zistepu;
 	f64 testzi=surf2->d_ziorigin+fv*surf2->d_zistepv+fu*surf2->d_zistepu;
 	return newzi >= testzi;
+}
+
+// Where two brush entities overlap, their faces can cross in the middle of a
+// span, which the order of the leading edges misses. For the faces that may
+// (surf_t.cross, R_FindCrossings), the scan finds the pixel where another
+// one's 1/z line gets above the top's, and puts it on top there. Faces that
+// don't cross keep the order they had at their leading edges, and faces of
+// one entity don't cross: the compiler cut them against each other. A face
+// counts as in front where its 1/z is higher by more than this part of it,
+// so coplanar faces keep their order.
+#define CROSS_EPS (1.0 / 65536)
+
+static inline bool R_MayCross(const surf_t *s, const surf_t *top)
+{ return s->cross && s->entity != top->entity; }
+
+// The first pixel after x where s gets in front of top, if it does
+static inline s64 R_SurfCross(const surf_t *top, const surf_t *s, f64 fv,
+		s64 x)
+{
+	f64 t0 = top->d_ziorigin + fv*top->d_zistepv, tu = top->d_zistepu;
+	// in front at pixel p where a + b*p > 0
+	f64 a = s->d_ziorigin + fv*s->d_zistepv - t0 - CROSS_EPS*t0;
+	f64 b = s->d_zistepu - tu - CROSS_EPS*tu;
+	if(!(b > 0)) // or not a number
+		return XLIM_NONE;
+	f64 xs = -a / b;
+	if(!(xs < edge_tail_u_shift20))
+		return XLIM_NONE;
+	return xs < x ? x + 1 : (s64)xs + 1;
+}
+
+static inline void R_SetCross(scan_t *sc, s64 c)
+{
+	sc->xc = c;
+	sc->xlim = c == XLIM_NONE ? XLIM_NONE : (c + 1) << 20;
+}
+
+// The first pixel after x where a face with the top's key gets in front of it
+static void R_NextCross(scan_t *sc, s64 x)
+{
+	surf_t *top = sc->sbase[1].next;
+	f64 fv = sc->fv;
+	s64 c = XLIM_NONE;
+	for(surf_t *s = top->next; s->key == top->key; s = s->next){
+		if(R_MayCross(s, top)){
+			s64 sx = R_SurfCross(top, s, fv, x);
+			c = sx < c ? sx : c;
+		}
+	}
+	R_SetCross(sc, c);
+}
+
+// Whichever face with the top's key is nearest at pixel x goes on top
+static void R_KeyFront(scan_t *sc, s64 x, s32 mark)
+{
+	surf_t *top = sc->sbase[1].next, *best = top;
+	f64 fv = sc->fv;
+	f64 bz = top->d_ziorigin + fv*top->d_zistepv + x*top->d_zistepu;
+	for(surf_t *s = top->next; s->key == top->key; s = s->next){
+		if(!R_MayCross(s, top))
+			continue;
+		f64 z = s->d_ziorigin + fv*s->d_zistepv + x*s->d_zistepu;
+		if(z - bz > CROSS_EPS * bz){
+			best = s;
+			bz = z;
+		}
+	}
+	if(best != top){
+		if(x > top->last_u)
+			R_EmitSpan(sc, top, top->last_u, x, mark);
+		best->prev->next = best->next;
+		best->next->prev = best->prev;
+		best->next = top;
+		best->prev = top->prev;
+		top->prev->next = best;
+		top->prev = best;
+		best->last_u = x;
+	}
+	R_NextCross(sc, x);
+}
+
+// The crossings before edge u, or ones that are stale: the top changed.
+// Returns the next xlim.
+static s64 R_Cross(scan_t *sc, s64 u, s32 mark)
+{
+	do{
+		surf_t *top = sc->sbase[1].next;
+		if(!top->cross)
+			return sc->xlim = XLIM_NONE;
+		R_KeyFront(sc, sc->xc > top->last_u ? sc->xc : top->last_u,
+				mark);
+	}while(u >= sc->xlim);
+	return sc->xlim;
+}
+
+// surf has just gone in: a new top, or a face that may cross it
+static void R_JoinCross(scan_t *sc, const surf_t *surf, s64 x)
+{
+	surf_t *top = sc->sbase[1].next;
+	if(surf == top)
+		R_NextCross(sc, x);
+	else if(top->cross && surf->key == top->key &&
+			surf->entity != top->entity){
+		s64 c = R_SurfCross(top, surf, sc->fv, x);
+		if(sc->xlim == XLIM_NONE || c < sc->xc)
+			R_SetCross(sc, c);
+	}
 }
 
 // surf is &sbase[edge->surfs[1]], which the caller has already checked is
@@ -636,6 +765,63 @@ gotposition:
 		surf2->prev->next = surf;
 		surf2->prev = surf;
 	}
+}
+
+// R_LeadingEdge, and what the scan that looks for crossings needs then.
+// Returns its xlim.
+static inline s64 R_LeadingEdgeCross(scan_t *sc, const edge_t *edge,
+		surf_t *surf, s32 mark, s64 xlim)
+{
+	R_LeadingEdge(sc, edge, surf, mark);
+	if(!surf->cross || surf->spanstate != 1)
+		return xlim;
+	// faces of one entity don't cross, so nothing until there are two
+	if(!sc->xmixed){
+		if(surf->entity == sc->xent)
+			return xlim;
+		if(!sc->xent){
+			sc->xent = surf->entity;
+			return xlim;
+		}
+		sc->xmixed = 1;
+	}
+	// a new top, or under one with its key that it may cross
+	const surf_t *top = sc->sbase[1].next;
+	if(surf == top || (top->cross && top->key == surf->key &&
+			top->entity != surf->entity)){
+		R_JoinCross(sc, surf, edge->u >> 20);
+		xlim = sc->xlim;
+	}
+	return xlim;
+}
+
+static inline void R_CutTrailing(scan_t *sc, u32 sn, s64 u);
+static inline void R_CutLeading(scan_t *sc, u32 sn, s64 u);
+
+// An edge in the scan that looks for crossings, after the crossings before
+// it. cut: the cutout and skybox surfaces go aside, see R_GenerateSpans.
+// Returns the scan's xlim, kept in a register.
+Q_SIL s64 R_CrossEdge(scan_t *sc, const edge_t *edge, u32 s0, u32 s1,
+		s32 mark, s64 xlim, bool cut)
+{
+	surf_t *const sbase = sc->sbase;
+	if(edge->u >= xlim)
+		xlim = R_Cross(sc, edge->u, mark);
+	if(s0){
+		surf_t *surf = &sbase[s0];
+		if(cut && surf->flags & SURF_CUTMASK)
+			R_CutTrailing(sc, s0, edge->u);
+		else
+			xlim = R_TrailingEdge(sc, surf, edge, mark, 1, xlim);
+	}
+	if(s1){
+		surf_t *surf = &sbase[s1];
+		if(cut && surf->flags & SURF_CUTMASK)
+			R_CutLeading(sc, s1, edge->u);
+		else
+			xlim = R_LeadingEdgeCross(sc, edge, surf, mark, xlim);
+	}
+	return xlim;
 }
 
 static inline void R_CutTrailing(scan_t *sc, u32 sn, s64 u)
@@ -714,7 +900,7 @@ Q_SIL void R_EmitCutSpansAs(scan_t *sc, s32 mark)
 	else R_EmitCutSpans(sc);
 }
 
-Q_SIL void R_GenerateSpansImpl(scan_t *sc, bool step, s32 mark)
+Q_SIL void R_GenerateSpansImpl(scan_t *sc, bool step, s32 mark, bool cross)
 {
 	surf_t *const sbase = sc->sbase; // the global is reloaded after every
 				        // store through a pointer otherwise
@@ -723,6 +909,12 @@ Q_SIL void R_GenerateSpansImpl(scan_t *sc, bool step, s32 mark)
 	// clear active surfaces to just the background surface
 	sbase[1].next = sbase[1].prev = &sbase[1];
 	sbase[1].last_u = edge_head_u_shift20;
+	s64 xlim = XLIM_NONE;
+	if(cross){
+		sc->xlim = XLIM_NONE;
+		sc->xent = NULL;
+		sc->xmixed = 0;
+	}
 	if(!cut_surfs){ // no cutout or skybox surfaces in this frame
 		s64 prev_u = sc->head.u;
 		for(edge_t *edge=sc->head.next,*next; edge!=tail; edge=next){
@@ -731,13 +923,22 @@ Q_SIL void R_GenerateSpansImpl(scan_t *sc, bool step, s32 mark)
 			// surfs[0] AND a leading one in surfs[1]. Always retire
 			// the trailing surface first.
 			u32 s0 = edge->surfs[0], s1 = edge->surfs[1];
-			if(s0)
-				R_TrailingEdge(sc, &sbase[s0], edge, mark);
-			if(s1)
-				R_LeadingEdge(sc, edge, &sbase[s1], mark);
+			if(cross)
+				xlim = R_CrossEdge(sc, edge, s0, s1, mark,
+						xlim, 0);
+			else{
+				if(s0)
+					R_TrailingEdge(sc, &sbase[s0], edge,
+							mark, 0, 0);
+				if(s1)
+					R_LeadingEdge(sc, edge, &sbase[s1],
+							mark);
+			}
 			if(step)
 				prev_u = R_StepEdge(edge, next, prev_u, iv);
 		}
+		if(cross && edge_tail_u_shift20 << 20 >= xlim)
+			R_Cross(sc, edge_tail_u_shift20 << 20, mark);
 		R_CleanupSpan(sc, mark);
 		return;
 	}
@@ -750,25 +951,32 @@ Q_SIL void R_GenerateSpansImpl(scan_t *sc, bool step, s32 mark)
 	for(edge_t *edge=sc->head.next,*next; edge!=tail; edge=next){
 		next = edge->next;
 		u32 s0 = edge->surfs[0], s1 = edge->surfs[1];
-		if(s0){
-			surf_t *surf = &sbase[s0];
-			if(surf->flags & SURF_CUTMASK)
-				R_CutTrailing(sc, s0, edge->u);
-			else
-				R_TrailingEdge(sc, surf, edge, mark);
-		}
-		if(s1){
-			surf_t *surf = &sbase[s1];
-			if(surf->flags & SURF_CUTMASK)
-				R_CutLeading(sc, s1, edge->u);
-			else
-				R_LeadingEdge(sc, edge, surf, mark);
+		if(cross)
+			xlim = R_CrossEdge(sc, edge, s0, s1, mark, xlim, 1);
+		else{
+			if(s0){
+				surf_t *surf = &sbase[s0];
+				if(surf->flags & SURF_CUTMASK)
+					R_CutTrailing(sc, s0, edge->u);
+				else
+					R_TrailingEdge(sc, surf, edge, mark,
+							0, 0);
+			}
+			if(s1){
+				surf_t *surf = &sbase[s1];
+				if(surf->flags & SURF_CUTMASK)
+					R_CutLeading(sc, s1, edge->u);
+				else
+					R_LeadingEdge(sc, edge, surf, mark);
+			}
 		}
 		if(step)
 			prev_u = R_StepEdge(edge, next, prev_u, iv);
 	}
 	R_CutEdges(sc, step);
 	R_EmitCutSpansAs(sc, mark);
+	if(cross && edge_tail_u_shift20 << 20 >= xlim)
+		R_Cross(sc, edge_tail_u_shift20 << 20, mark);
 	R_CleanupSpan(sc, mark);
 }
 
@@ -808,7 +1016,7 @@ Q_SIL void R_GenerateSpansBackwardImpl(scan_t *sc, bool step, s32 mark)
 		next = edge->next;
 		u32 s0 = edge->surfs[0], s1 = edge->surfs[1];
 		if(s0)
-			R_TrailingEdge(sc, &sbase[s0], edge, mark);
+			R_TrailingEdge(sc, &sbase[s0], edge, mark, 0, 0);
 		if(s1)
 			R_LeadingEdgeBackwards(sc, edge, &sbase[s1], mark);
 		if(step)
@@ -821,11 +1029,18 @@ Q_SIL void R_GenerateSpansBackwardImpl(scan_t *sc, bool step, s32 mark)
 // band (R_ScanBand). The main thread's state is known where it's used, so its
 // fields are plain globals to the compiler.
 static void R_GenerateSpans(bool step)
-{ R_GenerateSpansImpl(&r_scanmain, step, 0); }
+{ R_GenerateSpansImpl(&r_scanmain, step, 0, 0); }
 static void R_GenerateSpansMarked(bool step)
-{ R_GenerateSpansImpl(&r_scanmain, step, 1); }
+{ R_GenerateSpansImpl(&r_scanmain, step, 1, 0); }
 static void R_GenerateSpansBand(scan_t *sc, bool step)
-{ R_GenerateSpansImpl(sc, step, 2); }
+{ R_GenerateSpansImpl(sc, step, 2, 0); }
+// the same where faces of brush entities may cross, see R_NextCross
+static void R_GenerateSpansCross(bool step)
+{ R_GenerateSpansImpl(&r_scanmain, step, 0, 1); }
+static void R_GenerateSpansCrossMarked(bool step)
+{ R_GenerateSpansImpl(&r_scanmain, step, 1, 1); }
+static void R_GenerateSpansCrossBand(scan_t *sc, bool step)
+{ R_GenerateSpansImpl(sc, step, 2, 1); }
 static void R_GenerateSpansAlpha(bool step)
 { R_GenerateSpansAlphaImpl(&r_scanmain, step, 0); }
 static void R_GenerateSpansAlphaMarked(bool step)
@@ -946,6 +1161,8 @@ static u32 R_BandSurf(scratch_t *x, u32 g)
 	s->key = f->key;
 	s->flags = f->flags;
 	s->insubmodel = f->insubmodel;
+	s->cross = f->cross;
+	s->entity = f->entity;
 	s->d_ziorigin = f->d_ziorigin;
 	s->d_zistepu = f->d_zistepu;
 	s->d_zistepv = f->d_zistepv;
@@ -1201,6 +1418,8 @@ static void R_ScanBand(scanband_t *b, const s32 *left, s64 nleft)
 		bool step = iv + 1 < b->y1;
 		if(r_alphapass)
 			R_GenerateSpansAlphaBand(sc, step);
+		else if(r_crossrow[iv])
+			R_GenerateSpansCrossBand(sc, step);
 		else
 			R_GenerateSpansBand(sc, step);
 		b->rowspans[iv - b->y0] = sc->span_p - b->span_p;
@@ -1354,6 +1573,11 @@ void R_ScanEdges()
 	}
 	sc->sbase = surfaces;
 	espan_t *flush_p = sc->span_p; // the spans since the last flush
+	void (*draw)(bool step) = pdrawfunc, (*crossdraw)(bool step) = draw;
+	if(draw == R_GenerateSpans)
+		crossdraw = R_GenerateSpansCross;
+	else if(draw == R_GenerateSpansMarked)
+		crossdraw = R_GenerateSpansCrossMarked;
 	// clear active edges to just background edges around the whole screen
 	R_ScanBeginEdges(sc);
 	s64 bottom = r_refdef.vrectbottom - 1; // process all scan lines
@@ -1370,7 +1594,10 @@ void R_ScanEdges()
 					sc->head.next);
 		// also steps/removes the edges, no need on the last scan
 		bool last = iv == bottom;
-		(*pdrawfunc)(!last);
+		if(r_crossrow[iv])
+			(*crossdraw)(!last);
+		else
+			(*draw)(!last);
 		if(r_threaded && (last || (iv + 1) % r_bandrows == 0))
 			R_RecordBand(iv / r_bandrows);
 		// flush the span list if we can't be sure we have enough spans

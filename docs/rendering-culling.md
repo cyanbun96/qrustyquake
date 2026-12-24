@@ -110,6 +110,7 @@ R_RenderView
  |    |              |-- R_EmitFace
  |    |              '-- R_CoarseOcclusionAddSurface                A
  |    |-- R_DrawBEntitiesOnList
+ |    |    |-- R_FindCrossings                                      E
  |    |    '-- R_DrawBrushEntity                                    E
  |    |         |-- R_CoarseOcclusionTestBox                        E
  |    |         '-- R_DrawBmodelPolygons                            E
@@ -122,6 +123,7 @@ R_RenderView
  |    '-- R_ScanEdges
  |         |-- R_SpanBuffer                                         C
  |         |-- R_SplitCutEdges                                      C
+ |         |-- R_NextCross                                          E
  |         |-- R_EmitCutSpans                                       C
  |         '-- D_DrawSurfaces
  |-- R_DrawEntitiesOnList
@@ -150,8 +152,8 @@ What each stage does, when it runs, and what it leaves for the ones after it:
 | **Tile setup** ([A](#a-world-coarse-occlusion)) | every frame, before the main pass | `R_CoarseOcclusionBeginFrame` (r_coarse.c) | decides which of the three culling cvars apply to this map and frame ([Settings](#settings)), sizes the tiles to the view and clears them | `r_coarse_active`, `r_bmodel_occ_active` and `r_ent_occ_active`, which every later test checks; an empty world layer, with the pixels of edge tiles outside the view counted as covered; the brush layer marked unused, so its first fill clears it |
 | **World walk** ([A](#a-world-coarse-occlusion), [B](#b-what-the-world-walk-skips-and-what-it-must-still-find)) | main pass, first | `R_RenderWorld`, `R_RecursiveWorldNode` (r_bsp.c) | goes down the BSP front to back, skipping nodes and leaves outside the PVS or the frustum and nodes behind FULL tiles; marks the faces of each leaf it enters, and hands each node's front-facing faces to `R_RenderFace` between the node's two sides | a `keypass` stamp on every node and leaf it went into and a `key` on each non-solid leaf and each node, which brush entities read; the translucent world faces, recorded with keys of their own for the alpha pass (`R_RecordAlphaFace`) |
 | **World faces into the tiles** ([A](#a-world-coarse-occlusion)) | main pass, during the walk, at each world face | `R_RenderFace` (r_draw.c); `R_CoarseOcclusionTestSurface`, `R_CoarseOcclusionAddSurface` (r_coarse.c) | drops the face if the tiles hide it or it falls between pixel centers; otherwise puts it in the edge list (`R_EmitFace`) and, if it's opaque and not sky, marks its pixels | the world layer: per tile, the pixels covered, the FULL bit and the farthest 1/z of the faces that covered them; the rest of the walk reads the FULL bits, brush entities and the alpha pass read all three |
-| **Brush entities** ([C](#c-cutout-spans), [E](#e-brush-entities)) | main pass, after the walk | `R_DrawBEntitiesOnList`, `R_DrawBrushEntity`, `R_DrawBmodelPolygons` (r_main.c); `R_BmodelFaceNode`, `R_ClipBmodelFace`, `R_UnclippedBmodelFace` (r_bsp.c) | for entities with alpha 1, tests the entity, its face-tree nodes and its faces against both layers with depth, drops what lies in leaves the walk didn't enter, and clips the faces into the leaves it did; cutout faces go in whole | the brush layer: per tile, the pixels and farthest 1/z of the opaque brush faces that went into the edge list, which the brush faces after them in the pass and the alpha pass read |
-| **Edge scan** ([C](#c-cutout-spans)) | main pass, last, once the world, the brush entities and the skybox are in the edge list | `R_ScanEdges` (r_edge.c), `D_DrawSurfaces` (d_edge.c) | steps the edges down the screen and gives each pixel to the surface in front; keeps cutout and skybox edges out of the sort and finds their spans in one pass; draws the spans, cutouts last | the z-buffer, written by every opaque face and by each cutout texel that isn't a hole, which the models are tested against |
+| **Brush entities** ([C](#c-cutout-spans), [E](#e-brush-entities)) | main pass, after the walk | `R_DrawBEntitiesOnList`, `R_DrawBrushEntity`, `R_DrawBmodelPolygons` (r_main.c); `R_BmodelFaceNode`, `R_ClipBmodelFace`, `R_UnclippedBmodelFace` (r_bsp.c) | finds the entities whose boxes overlap (`R_FindCrossings`); for entities with alpha 1, tests the entity, its face-tree nodes and its faces against both layers with depth, drops what lies in leaves the walk didn't enter, and clips the faces into the leaves it did; cutout faces go in whole | the brush layer: per tile, the pixels and farthest 1/z of the opaque brush faces that went into the edge list, which the brush faces after them in the pass and the alpha pass read; the rows where faces may cross (`r_crossrow`) and the faces that may (`surf_t.cross`), for the scan |
+| **Edge scan** ([C](#c-cutout-spans)) | main pass, last, once the world, the brush entities and the skybox are in the edge list | `R_ScanEdges` (r_edge.c), `D_DrawSurfaces` (d_edge.c) | steps the edges down the screen and gives each pixel to the surface in front, on the marked rows also where two brush faces cross between edges; keeps cutout and skybox edges out of the sort and finds their spans in one pass; draws the spans, cutouts last | the z-buffer, written by every opaque face and by each cutout texel that isn't a hole, which the models are tested against |
 | **Models** ([D](#d-models-the-z-buffer-test)) | after the main pass; translucent ones after the alpha pass and the particles | `R_DrawEntitiesOnList`, `R_DrawTranslucentModels`, `R_DrawAliasEntity` (r_main.c); `R_AliasOccluded` (r_alias.c) | skips a model when the z-buffer under its screen rectangle is nearer everywhere than the nearest point it can have; draws the rest | the opaque ones' z in the z-buffer, so an opaque model drawn earlier can hide one drawn later, and the alpha pass is tested against them; translucent ones write none |
 | **Alpha pass** ([A](#a-world-coarse-occlusion), [E](#e-brush-entities)) | after the opaque models, only when the main pass found translucent surfaces | the second `R_EdgeDrawing` (r_main.c) | replays the recorded world faces with their keys instead of walking the BSP; tests them, and the brush entities that have translucent faces, against both layers with depth, using the stamps and keys of the main walk | nothing: its faces fill no tiles and write no z |
 
@@ -247,7 +249,31 @@ With `r_threads` on, the test moves to the workers: each band tests the part of 
 
 ### How the edge list orders them
 
-A brush entity is clipped into the world BSP (`R_RecursiveClipBPoly`), and each piece goes into the edge list with the key of the world leaf it ended in, or, in the main pass, the key of the node whose plane it lies in. An entity wholly inside one leaf goes in unclipped with that leaf's key. Pieces with the same key are ordered by 1/z at their leading edges. Since the world walk is front to back, along any line of sight the leaves come in depth order, so a world face nearer than a piece always has the lower key, and a world face behind it the higher one.
+A brush entity is clipped into the world BSP (`R_RecursiveClipBPoly`), and each piece goes into the edge list with the key of the world leaf it ended in, or, in the main pass, the key of the node whose plane it lies in. An entity wholly inside one leaf goes in unclipped with that leaf's key. Pieces with the same key are ordered by 1/z at their leading edges (`R_BmodelSurfInFront`, r_edge.c), and the order holds until one of them ends. For two faces that don't pass through each other that is the right order all along: where both cover the screen, the same one is in front. For faces that do, see [Faces that cross](#faces-that-cross). Since the world walk is front to back, along any line of sight the leaves come in depth order, so a world face nearer than a piece always has the lower key, and a world face behind it the higher one.
+
+### Faces that cross
+
+Where one brush entity is sunk into another, a button set into a round pedestal or a door that slides into an arch, faces of the two pass through each other. On a scanline their 1/z lines then cross between edges, and whichever face came in front at its leading edge stays in front up to the next edge. The seam follows the edges of the faces instead of the line where they meet, and a curved entity gets stairs along it. A z-buffered renderer has no such problem.
+
+The scan finds the crossing itself. When the top surface of the stack may cross another surface with its key, `R_NextCross` (r_edge.c) works out from the two planes the first pixel where the other's 1/z is higher, and from the edge at that position on (`scan_t.xlim`, `xc`) `R_KeyFront` puts the nearest one on top: one span ends there and the other's starts. The same happens where the top surface ends and the one below takes over, since the order below the top comes from leading edges that a crossing may have passed. A face counts as in front only where it is nearer by more than 1/65536 of its 1/z (`CROSS_EPS`), so coplanar faces keep their order. Every span is still at least a pixel wide, so the span buffer's bound of one span per pixel holds.
+
+Most frames have no such faces, and the work is limited to where a crossing can be:
+
+- **Which entities.** A crossing is a point inside both entities' bounding boxes. Each main pass, `R_FindCrossings` (r_main.c) sorts the visible brush entities along x and finds the pairs whose boxes overlap with some volume. Boxes that only touch don't count (door segments side by side, an item on a lift), and neither do two entities of the same model in the same place. The faces of the entities in such pairs get `surf_t.cross`.
+- **Which rows.** The box a pair overlaps in is projected onto the screen, and its rows, with one more above and below, are marked in `r_crossrow`; a box that reaches the eye plane marks every row. Only marked rows are scanned by `R_GenerateSpansCross`. The rest go through the same code as before.
+- **Which faces.** Faces of one entity don't cross: the compiler cut them against each other, so they only meet along edges. Only faces of two different entities are compared, and a row does nothing until faces of a second entity have joined the stack (`scan_t.xent`, `xmixed`).
+
+Cutouts, skyboxes and the alpha pass aren't involved: their spans are whole and z-tested a pixel at a time, which meets any face correctly. `r_draworder 1` keeps the order of the leading edges.
+
+What it costs, over the frames of each demo at 640x480 with `r_threads 0`:
+
+| Demo | Instructions | Cycles |
+|---|---|---|
+| qbj3 testdemo2 | +0.01% | within noise |
+| id1 demo1 | +0.02% | within noise |
+| Tershibboleth testdemo1 | +1.8% | +1.5 to 2% |
+
+Most maps never mark a row. Tershibboleth's brush entities overlap all over: the Colosseum's box holds the whole arena with the items in it, and about 650 overlap boxes a frame mark most of the screen.
 
 ### Only the leaves the walk entered
 
@@ -299,7 +325,7 @@ A culling test may skip only work whose result the rasterizer would throw away: 
 Culling may change the order of work and where a surface's spans are split, never which surface owns a pixel. Known exceptions:
 
 - **A neighbor's mip level.** A face's mip level comes from the nearest 1/z of the edges it emits (`D_SurfMipLevel`, d_edge.c). When a face is culled, a neighbor that shares an edge with it no longer finds that edge cached as fully clipped and works it out itself, and its vertices count. With the sub-pixel rule on peril3.0's forest, about 100 faces a frame get a nearest 1/z up to 2% higher, which can move one to a finer mip level near a threshold. A neighbor's spans also no longer split where the culled face sat.
-- **Brush faces behind brush faces.** The edge sort compares 1/z only at leading edges, so it can show a farther brush face over a nearer one in the same leaf. The brush layer culls the farther face there, toward the right order: over 1,022 frames of Tershibboleth's testdemo1 (the Colosseum) that's 1,155 pixels, at most 25 in a frame, all single-pixel spans. Over 15,000 frames of alk1.2, qbj3 and id1 demos it's 23 single pixels, on item boxes and small brush models. Tests against the world layer alone change no pixel.
+- **Brush faces behind brush faces.** Faces that don't cross keep the order of their leading edges, so where two of them meet, the edge sort can give a pixel to the farther one. The brush layer culls the farther face there, toward the right order: over Tershibboleth's testdemo1 (the Colosseum) that's 1,121 pixels, at most 24 in a frame, all single-pixel spans. Over 15,000 frames of alk1.2, qbj3 and id1 demos it's 23 single pixels, on item boxes and small brush models. Tests against the world layer alone change no pixel.
 - **`r_draworder 1`.** World culling stays on and hides what the reversed order would show.
 
 ## How it was verified
@@ -358,3 +384,7 @@ Smaller ones, each measured:
 - **Not testing cutouts**: level on peril3.0 scene1, 3% slower on scene3.
 - **A hint from the parent node's center tile** for node tests: skipped a third of them and cost 0.5% more cycles.
 - **Caching projected vertices**: half the lookups hit, and the branch on hit or miss ate the gain.
+- **Looking for crossings on every row** of every frame, with no box test: 0.3% more instructions on qbj3 testdemo2, which has no brush entities that overlap, and 6% fewer fps on Tershibboleth testdemo1.
+- **Comparing faces of one entity too**: they meet only along edges, so all it changes is which face gets the odd pixel on those edges, on id's item boxes among others.
+- **Flagging only the faces near an overlap** instead of whole entities, by the face tree's node boxes or by each face's screen rectangle against the overlaps': the tests cost more than the flags saved, 2.5 to 10 billion instructions over Tershibboleth testdemo1.
+- **The crossing checks wrapped around the scan's edge functions** instead of inside them: about 18 more instructions an edge on the marked rows.
