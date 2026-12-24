@@ -192,7 +192,7 @@ void Draw_Character_Ex(f32 *pos, f32 *sz, s32 num, f32 *color, f32 alpha)
 Q_SIL void Draw_CharTint(s32 x, s32 y, s32 num, s32 scale, s32 effect,
 		u8 tint)
 { // Draws one 8*8 graphics character with 0 being transparent, its
-  // colours moved along the palette by tint unless it waves.
+  // greys moved along the palette by tint unless it waves.
   // It can be clipped to the top of the screen to allow the console
   // to be smoothly scrolled off.
 	num &= 255;
@@ -251,7 +251,9 @@ Q_SIL void Draw_CharTint(s32 x, s32 y, s32 num, s32 scale, s32 effect,
 				for(s32 j = 0; j < scale; ++j)
 				for(s32 i = 0; i < 8; ++i)
 					if(source[i])
-						dest[i*scale+j]=source[i]+tint;
+						dest[i*scale+j] = source[i] < 16
+							? source[i] + tint
+							: source[i];
 			dest += vid.width;
 		}
 		source += 128;
@@ -467,7 +469,7 @@ static void Draw_PicText(const c8 *str, s32 r, s32 t, s32 s, qpic_t *pic,
 			u8 c = str[u / (8 * s)];
 			u8 p = draw_chars[c / 16 * 1024 + c % 16 * 8
 					+ v / s * 128 + u / s % 8];
-			if(p) dest[x] = 0x60 + p;
+			if(p) dest[x] = p < 16 ? 0x60 + p : p;
 		}
 	}
 }
@@ -500,7 +502,9 @@ void Draw_ConsoleBackground(s32 lines)
 	}
 	// the version number, after the commit it was built from, + when
 	// edited since, right-aligned in the slot under the logo, and the
-	// system and CPU it was built for on the line above, left of the logo
+	// system and CPU it was built for on the line above, left of the logo,
+	// its greys made gold like WinQuake's, but a mod font's other colours
+	// (qbj3's dark shadow) kept, as adding 0x60 to them wraps them to grey
 	c8 ver[100];
 	const c8 *commit = Version_Commit(), *sys = Version_Platform();
 	if(*commit) sprintf(ver, "%.7s%s (QrustyQuake) %4.2f", commit,
