@@ -607,6 +607,7 @@ void V_RenderView() // The player's clipping box goes from(-16 -16 -24) to(16
 		Sys_Error("R_RenderView: NULL worldmodel");
 	R_PushDlights();
 	R_RenderView();
+	R_DrawHints();
 	if(r_speeds.value) R_PrintDSpeeds();
 	if(r_reportsurfout.value && r_needsurfs > r_lsurfs_size)
 		Con_Printf("short %d surfaces\n", r_needsurfs - r_lsurfs_size);

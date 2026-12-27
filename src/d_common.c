@@ -190,9 +190,9 @@ void Draw_Character_Ex(f32 *pos, f32 *sz, s32 num, f32 *color, f32 alpha)
 }
 
 Q_SIL void Draw_CharTint(s32 x, s32 y, s32 num, s32 scale, s32 effect,
-		u8 tint)
-{ // Draws one 8*8 graphics character with 0 being transparent, its
-  // greys moved along the palette by tint unless it waves.
+		u8 tint, const u8 *ramp)
+{ // Draws one 8*8 graphics character with 0 being transparent, its greys
+  // moved along the palette by tint or looked up in ramp unless it waves.
   // It can be clipped to the top of the screen to allow the console
   // to be smoothly scrolled off.
 	num &= 255;
@@ -251,9 +251,10 @@ Q_SIL void Draw_CharTint(s32 x, s32 y, s32 num, s32 scale, s32 effect,
 				for(s32 j = 0; j < scale; ++j)
 				for(s32 i = 0; i < 8; ++i)
 					if(source[i])
-						dest[i*scale+j] = source[i] < 16
-							? source[i] + tint
-							: source[i];
+						dest[i*scale+j] = source[i] > 15
+							? source[i] : ramp
+							? ramp[source[i]]
+							: source[i] + tint;
 			dest += vid.width;
 		}
 		source += 128;
@@ -262,7 +263,7 @@ Q_SIL void Draw_CharTint(s32 x, s32 y, s32 num, s32 scale, s32 effect,
 
 void Draw_CharacterScaled(s32 x, s32 y, s32 num, s32 scale, s32 effect)
 {
-	Draw_CharTint(x, y, num, scale, effect, 0);
+	Draw_CharTint(x, y, num, scale, effect, 0, NULL);
 }
 
 void Draw_StringScaled(s32 x, s32 y, c8 *str, s32 scale)
@@ -272,6 +273,12 @@ void Draw_StringScaled(s32 x, s32 y, c8 *str, s32 scale)
 		str++;
 		x += 8 * scale;
 	}
+}
+
+void Draw_StringRamp(s32 x, s32 y, const c8 *str, s32 scale, const u8 *ramp)
+{ // the font's 16 greys in ramp's colors
+	for(; *str; str++, x += 8 * scale)
+		Draw_CharTint(x, y, *str, scale, 0, 0, ramp);
 }
 
 void Draw_PicScaled(s32 x, s32 y, qpic_t *pic, s32 scale)
@@ -478,7 +485,7 @@ static void Draw_ScaledText(const c8 *str, s32 r, s32 y, s32 k)
 { // right-aligned to r, and what doesn't fit drops off the left
 	for(s32 x = r - 8 * k * (s32)strlen(str); *str; str++, x += 8 * k)
 		if(x >= 0)
-			Draw_CharTint(x, y, *str, k, 0, 0x60);
+			Draw_CharTint(x, y, *str, k, 0, 0x60, NULL);
 }
 
 void Draw_ConsoleBackground(s32 lines)

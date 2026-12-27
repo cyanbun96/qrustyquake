@@ -95,6 +95,10 @@ EX Q_TLS s32 r_nodes_occluded;
 EX s32 r_worldpass; // counts R_RenderWorld calls, see mleaf_t keypass
 EX vec3_t v_punchangles[2];
 void R_DrawDebugLine3D(vec3_t p1, vec3_t p2);
+void R_DrawBox(vec3_t mins, vec3_t maxs, u8 color);
+void R_DrawLine(vec3_t from, vec3_t to, u8 color);
+void R_DrawHints();
+void R_ShowHints_f();
 bool R_ProjectPointToScreen(vec3_t world, s32 *screenX, s32 *screenY);
 void R_DrawDebugLine(s32 x0, s32 y0, s32 x1, s32 y1, u8 color);
 void R_CoarseOcclusionBeginFrame();
@@ -227,6 +231,7 @@ void Draw_SetClipRect(s32 x0, s32 x1, s32 y0, s32 y1);
 void Draw_ResetClipping();
 void Draw_FadeScreen();
 void Draw_StringScaled(s32 x, s32 y, c8 *str, s32 scale);
+void Draw_StringRamp(s32 x, s32 y, const c8 *str, s32 scale, const u8 *ramp);
 qpic_t *Draw_PicFromWad(c8 *name);
 qpic_t *Draw_CachePic(c8 *path);
 qpic_t *Draw_TryCachePic(c8 *path);
@@ -511,6 +516,7 @@ void PR_PopQCVM(qcvm_t *oldvm);
 void PR_ClearProgs(qcvm_t *vm);
 void ED_ClearEdict (edict_t *e);
 eval_t *GetEdictFieldValueByName(edict_t *ed, const c8 *name);
+s32 ED_FindFieldOffset(const c8 *name);
 void PR_ClearEngineString(s32 num);
 void PR_AutoCvarChanged(cvar_t *var);
 EX clipplane_t view_clipplanes[4];                                  // r_local.h

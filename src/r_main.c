@@ -61,11 +61,11 @@ void R_DrawDebugLine3D(vec3_t p1, vec3_t p2)
 	// 3D Frustum Boundary Clipping Math
 	// We dynamically derive the 4 frustum planes from the projection matrix
 	// A point is inside the screen if its calculated distance is >= 0.
-	f32 w = vid.width;
-	f32 h = vid.height;
-	#define DIST_LEFT(t)   ( xscale * t[0] + xcenter * t[2])
+	f32 l = r_refdef.vrect.x, w = l + r_refdef.vrect.width;
+	f32 u = r_refdef.vrect.y, h = u + r_refdef.vrect.height;
+	#define DIST_LEFT(t)   ( xscale * t[0] + (xcenter - l) * t[2])
 	#define DIST_RIGHT(t)  (-xscale * t[0] + (w - xcenter) * t[2])
-	#define DIST_TOP(t)    (-yscale * t[1] + ycenter * t[2])
+	#define DIST_TOP(t)    (-yscale * t[1] + (ycenter - u) * t[2])
 	#define DIST_BOTTOM(t) ( yscale * t[1] + (h - ycenter) * t[2])
 	f32 d1[4] = {DIST_LEFT(t1),DIST_RIGHT(t1),DIST_TOP(t1),DIST_BOTTOM(t1)};
 	f32 d2[4] = {DIST_LEFT(t2),DIST_RIGHT(t2),DIST_TOP(t2),DIST_BOTTOM(t2)};
@@ -178,6 +178,30 @@ void R_DrawDebugLine(s32 x0, s32 y0, s32 x1, s32 y1, u8 color)
 	}
 }
 
+static void R_FlushDebugLines(u8 color)
+{ // over a view that's drawn, r_showtris's own lines are out of the list
+	while(r_numdebuglines){
+		debugline_t *l = &r_debuglines[--r_numdebuglines];
+		R_DrawDebugLine(l->x0, l->y0, l->x1, l->y1, color);
+	}
+}
+
+void R_DrawBox(vec3_t mins, vec3_t maxs, u8 color)
+{
+	R_DebugDrawBBox(vec3_origin, mins, maxs);
+	R_FlushDebugLines(color);
+}
+
+void R_DrawLine(vec3_t from, vec3_t to, u8 color)
+{
+	vec3_t old_modelorg;
+	VectorCopy(modelorg, old_modelorg);
+	VectorCopy(r_origin, modelorg);
+	R_DrawDebugLine3D(from, to);
+	VectorCopy(old_modelorg, modelorg);
+	R_FlushDebugLines(color);
+}
+
 static void R_AllocShowTris()
 {
 	if(!r_debuglines)r_debuglines =
@@ -264,6 +288,7 @@ void R_Init()
 	Cmd_AddCommand("timerefresh", R_TimeRefresh_f);
 	Cmd_AddCommand("pointfile", R_ReadPointFile_f);
 	Cmd_AddCommand("fog", Fog_FogCommand_f);
+	Cmd_AddCommand("scr_showhints", R_ShowHints_f);
 	Cmd_AddCommand("vid_scalemode", VID_SetScaleModeCommand_f);
 	Cmd_AddCommand("vid_setmode", VID_VidSetModeCommand_f);
 	Cvar_RegisterVariable(&r_draworder);
