@@ -1512,7 +1512,7 @@ static void PF_chr2str()
 static void PF_cl_HudScale(f32 *pos, f32 *size, f32 *pos_s, f32 *size_s)
 {
 	f32 ax = vid.width * 0.5f; // anchor to bottom center of the screen
-	f32 ay = vid.height;
+	f32 ay = vid.height * (cl.intermission ? 0.5 : 1);
 	pos_s[0] = ax + (pos[0] - ax) * scr_qchudscale.value;
 	pos_s[1] = ay + (pos[1] - ay) * scr_qchudscale.value;
 	size_s[0] = size[0] * scr_qchudscale.value;
