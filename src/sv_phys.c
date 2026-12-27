@@ -382,6 +382,20 @@ void SV_CheckStuck(edict_t *ent) // This is a big hack to try and fix the rare
 					return;
 				}
 			}
+	// a door ends its move where its QC puts it, a fraction of a unit past
+	// where it pushed the player to. Any side may be the way out, down for
+	// a door that came from above
+	static const f32 nudge[] = {DIST_EPSILON, 0.125, 0.5, 1};
+	for(s32 i = 0; i < (s32)Q_COUNTOF(nudge) * 6; i++){
+		VectorCopy(org, ent->v.origin);
+		f32 d = nudge[i / 6];
+		ent->v.origin[i % 6 / 2] += i & 1 ? -d : d;
+		if(!SV_TestEntityPosition(ent)){
+			Con_DPrintf("Unstuck.\n");
+			SV_LinkEdict(ent, 1);
+			return;
+		}
+	}
 	VectorCopy(org, ent->v.origin);
 	Con_DPrintf("player is stuck.\n");
 }
