@@ -217,6 +217,17 @@ Qrusty does neither. `D_ZiSplitView` (d_scan.c) checks once per surface whether 
 - **Effect:** a surface under a unit away hides the gun too, as the view model's 3x z boost can't reach INT32_MAX. That matches what is shown 1.5 to 3 units back.
 - **Cost:** under 0.1% of instructions.
 
+### The eye on a liquid's surface
+
+WinQuake leaves out every face whose plane is within 0.01 units of the eye (`BACKFACE_EPSILON`), and a little further off its near clip, also at 0.01, cuts into the face. A wall seen that edge-on has no width to miss, but the eye can go through a liquid's surface, and in a frame that catches it that close the whole surface is gone: the void shows on maps vised for opaque water, and on others the view goes straight through the liquid. The 1/32 that `V_CalcRefdef` adds to the view origin, id's own guard against this, holds for an eye at rest, but swimming, view bob and stair smoothing can still bring the eye there. Over many levels played at 72 fps it happened once in about 46 crossings.
+
+Before a frame is drawn, `V_OffLiquids` (view.c) follows the BSP down to the eye and moves it, and the gun with it, to 0.03 units from the plane of any world liquid on the way that is closer, on the side the eye is already on. A frame in which that happens doesn't match WinQuake's.
+
+- **Why not without the 0.01:** the surface is drawn then, but the near clip still cuts a hole in it.
+- **Why 0.03:** it's under 1/32, so an eye at rest stays where WinQuake has it, and far enough for the near clip to miss the surface up to about `fov 130` on a 4:3 screen, whichever way the eye looks.
+- **What's left:** liquids on brush entities follow the same rule (`R_BmodelFaceFront`) and can still go missing for a frame.
+- **Effect:** none in the stock demos, where the eye never comes that close in any frame, not even crossing the water in demo2.
+
 ### Light sampling
 
 Without a .lit file Qrusty samples like WinQuake, see above. The other differences in `R_LightPoint` and `RecursiveLightPoint` (r_light.c) change models only where a .lit is in use, where WinQuake finds no light, or right on a sample boundary:

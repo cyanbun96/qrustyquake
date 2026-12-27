@@ -593,6 +593,29 @@ static void V_AllocBuffers(s32 edges, s32 surfs)
 			sizeof(*lsurfs), "lsurfs");
 }
 
+#define EYE_OFF 0.03f // under the 1/32 V_CalcRefdef keeps an eye at rest at
+static void V_OffLiquids()
+{ // The walk skips faces the eye is within BACKFACE_EPSILON of, and a bit
+  // further off the near clip cuts into them, so a liquid went missing for a
+  // frame when the eye crossed its surface. Keep the eye off it, on the side
+  // it's on, and the gun with it.
+	f32 *o = r_refdef.vieworg, *gun = cl.viewent.origin;
+	mnode_t *n = cl.worldmodel->nodes;
+	while(n->contents >= 0){
+		f32 *norm = n->plane->normal;
+		f32 d = DotProduct(o, norm) - n->plane->dist;
+		msurface_t *f = cl.worldmodel->surfaces + n->firstsurface;
+		s32 c = fabs(d) < EYE_OFF ? n->numsurfaces : 0;
+		for(; c && !(f->flags & SURF_DRAWTURB); c--) f++;
+		if(c){
+			f32 off = (d < 0 ? -EYE_OFF : EYE_OFF) - d;
+			VectorMA(o, off, norm, o);
+			VectorMA(gun, off, norm, gun);
+		}
+		n = n->children[d < 0];
+	}
+}
+
 void V_RenderView() // The player's clipping box goes from(-16 -16 -24) to(16
 {// 16 32) from the entity origin so any view position inside that will be valid
 	if(con_forcedup) return;
@@ -605,6 +628,7 @@ void V_RenderView() // The player's clipping box goes from(-16 -16 -24) to(16
 	else if(!cl. paused) V_CalcRefdef();
 	if(!cl_entities[0].model || !cl.worldmodel)
 		Sys_Error("R_RenderView: NULL worldmodel");
+	V_OffLiquids();
 	R_PushDlights();
 	R_RenderView();
 	R_DrawHints();
