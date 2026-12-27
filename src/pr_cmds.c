@@ -697,7 +697,7 @@ static void PF_traceline()
 		v1[0] = v1[1] = v1[2] = 0;
 	if(isnan(v2[0]) || isnan(v2[1]) || isnan(v2[2]))
 		v2[0] = v2[1] = v2[2] = 0;
-	trace_t trace = SV_Move(v1,vec3_origin,vec3_origin,v2,nomonsters,ent);
+	trace_t trace = SV_TraceLine(v1, v2, nomonsters, ent);
 	pr_global_struct->trace_allsolid = trace.allsolid;
 	pr_global_struct->trace_startsolid = trace.startsolid;
 	pr_global_struct->trace_fraction = trace.fraction;
@@ -1072,7 +1072,7 @@ static void PF_aim() // Pick a vector for the player to shoot along
 	// try sending a trace straight
 	VectorCopy(pr_global_struct->v_forward, dir);
 	VectorMA(start, 2048, dir, end);
-	trace_t tr = SV_Move(start, vec3_origin, vec3_origin, end, 0, ent);
+	trace_t tr = SV_TraceLine(start, end, 0, ent);
 	if(tr.ent && tr.ent->v.takedamage == DAMAGE_AIM && (!teamplay.value
 			|| ent->v.team <= 0 || ent->v.team != tr.ent->v.team)){
 		VectorCopy(pr_global_struct->v_forward, G_VECTOR(OFS_RETURN));
@@ -1094,7 +1094,7 @@ static void PF_aim() // Pick a vector for the player to shoot along
 		VectorNormalize(dir);
 		f32 dist = DotProduct(dir, pr_global_struct->v_forward);
 		if(dist < bestdist) continue; // to far to turn
-		tr = SV_Move(start, vec3_origin, vec3_origin, end, 0, ent);
+		tr = SV_TraceLine(start, end, 0, ent);
 		if(tr.ent == check){ // can shoot at this one
 			bestdist = dist;
 			bestent = check;

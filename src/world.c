@@ -14,6 +14,7 @@ typedef struct {
 	trace_t trace;
 	s32 type;
 	edict_t *passedict;
+	bool keep; // a hit survives starting in another entity
 } moveclip_t;
 typedef struct areanode_s {
 	s32 axis; // -1 = leaf node
@@ -394,7 +395,7 @@ void SV_ClipToLinks( areanode_t *node, moveclip_t *clip )
 				&&!touch->v.size[0])
 			continue; // points never interact
 		// might intersect, so do an exact clip
-		if(clip->trace.allsolid) return;
+		if(clip->trace.allsolid && !clip->keep) return;
 		if(clip->passedict){
 			if(PROG_TO_EDICT(touch->v.owner) == clip->passedict)
 				continue; // don't clip against own missiles
@@ -404,6 +405,27 @@ void SV_ClipToLinks( areanode_t *node, moveclip_t *clip )
 		trace_t trace = (s32)touch->v.flags & FL_MONSTER ?
        SV_ClipMoveToEntity(touch,clip->start,clip->mins2,clip->maxs2,clip->end):
        SV_ClipMoveToEntity(touch,clip->start,clip->mins,clip->maxs,clip->end);
+		// a grenade that starts in a monster must hit it, not the floor
+		if(trace.startsolid && touch->v.solid != SOLID_BSP &&
+				!((s32)clip->passedict->v.flags &
+				(FL_CLIENT | FL_MONSTER))) clip->keep = 0;
+		if(clip->keep){
+			// id's way below takes the trace of an entity the move
+			// starts in, which went all the way, over a nearer hit:
+			// items in a door fell through the floor. The nearest
+			// hit counts here, and being in a solid is kept aside
+			bool all = clip->trace.allsolid || trace.allsolid;
+			bool in = clip->trace.startsolid || trace.startsolid;
+			if(trace.fraction < clip->trace.fraction
+				|| (trace.startsolid && !clip->trace.startsolid
+				&& clip->trace.fraction == 1)){
+				trace.ent = touch;
+				clip->trace = trace;
+			}
+			clip->trace.allsolid = all;
+			clip->trace.startsolid = in;
+			continue;
+		}
 		if(trace.allsolid || trace.startsolid ||
 				trace.fraction < clip->trace.fraction){
 			trace.ent = touch;
@@ -433,8 +455,8 @@ void SV_MoveBounds(vec3_t start, vec3_t mins, vec3_t maxs, vec3_t end,
 	}
 }
 
-trace_t SV_Move(vec3_t start, vec3_t mins, vec3_t maxs, vec3_t end,
-		s32 type, edict_t *passedict){
+static trace_t SV_Clip(vec3_t start, vec3_t mins, vec3_t maxs, vec3_t end,
+		s32 type, edict_t *passedict, bool keep){
 	moveclip_t clip;
 	memset(&clip, 0, sizeof( moveclip_t ));
 	// clip to world
@@ -445,6 +467,8 @@ trace_t SV_Move(vec3_t start, vec3_t mins, vec3_t maxs, vec3_t end,
 	clip.maxs = maxs;
 	clip.type = type;
 	clip.passedict = passedict;
+	clip.keep = keep && passedict && type != MOVE_MISSILE
+		&& !clip.trace.allsolid;
 	if(type == MOVE_MISSILE){
 		for(s32 i = 0; i < 3; i++){
 			clip.mins2[i] = -15;
@@ -460,4 +484,17 @@ trace_t SV_Move(vec3_t start, vec3_t mins, vec3_t maxs, vec3_t end,
 	// clip to entities
 	SV_ClipToLinks( sv_areanodes, &clip );
 	return clip.trace;
+}
+
+trace_t SV_Move(vec3_t start, vec3_t mins, vec3_t maxs, vec3_t end,
+		s32 type, edict_t *passedict)
+{ // The move of an entity
+	return SV_Clip(start, mins, maxs, end, type, passedict,
+			sv_gameplayfix_fallthrough.value);
+}
+
+trace_t SV_TraceLine(vec3_t start, vec3_t end, s32 type, edict_t *passedict)
+{ // A line for the game's code, which may count on id's result when it starts
+  // in an entity
+	return SV_Clip(start, vec3_origin, vec3_origin, end, type, passedict,0);
 }

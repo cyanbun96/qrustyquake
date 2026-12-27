@@ -358,6 +358,7 @@ s32 SV_PointContents(vec3_t p);
 edict_t *SV_TestEntityPosition(edict_t *ent);
 trace_t SV_Move(vec3_t start, vec3_t mins, vec3_t maxs, vec3_t end, s32 type,
 		edict_t *passedict);
+trace_t SV_TraceLine(vec3_t start, vec3_t end, s32 type, edict_t *passedict);
 EX Q_TLS f32 d_sdivzstepu, d_tdivzstepu, d_zistepu;                 // d_local.h
 EX Q_TLS f32 d_sdivzstepv, d_tdivzstepv, d_zistepv;
 EX Q_TLS f32 d_sdivzorigin, d_tdivzorigin, d_ziorigin;
