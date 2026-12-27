@@ -287,6 +287,19 @@ static void SCR_DrawSpeed()
 	}
 }
 
+static void SCR_DrawKeySequence()
+{ // the keys typed so far of a bind #keys, over the crosshair
+	c8 *st = Key_TypedSequence();
+	if(!st[0]) return;
+	s32 x = scr_vrect.x + scr_vrect.width / 2 + cl_crossx.value
+		- (s32)strlen(st) * 4 * uiscale;
+	s32 y = scr_vrect.y + scr_vrect.height / 2 + cl_crossy.value
+		- 14 * uiscale;
+	drawlayer = lyr_crosshair.value;
+	Draw_StringScaled(q_max(x, 0), q_max(y, 0), st, uiscale);
+	drawlayer = lyr_main.value;
+}
+
 void SCR_DrawRam()
 {
 	if(!scr_showram.value || !r_cache_thrash)
@@ -610,6 +623,7 @@ void SCR_UpdateScreen() // This is called every frame,
 		M_Draw();
 		SCR_DrawFPS();
 		SCR_DrawSpeed();
+		SCR_DrawKeySequence();
 		if(cls.state == ca_connected && cls.signon != SIGNONS)
 			SCR_DrawDisc(); // signing on, over the full console
 	}

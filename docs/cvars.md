@@ -162,7 +162,7 @@ Each part of the UI is drawn on one of four layers. **0**: the world's layer, in
 | `lyr_centerprint` | `1` | yes | Graphics → Layers → Centerprints | Qrusty | Layer of centerprint messages. |
 | `lyr_console` | `2` | yes | Graphics → Layers → Console | Qrusty | Layer of the console. |
 | `lyr_notify` | `2` | yes | Graphics → Layers → Notifications | Qrusty | Layer of the notification lines. |
-| `lyr_crosshair` | `3` | yes | Graphics → Layers → Crosshair | Qrusty | Layer of the crosshair and the `scr_showspeed` number. |
+| `lyr_crosshair` | `3` | yes | Graphics → Layers → Crosshair | Qrusty | Layer of the crosshair, the `scr_showspeed` number and the keys typed of a `bind #keys` sequence. |
 | `gamma` | `1` | yes | Options → Brightness, Palette → Gamma | Quake | Gamma of the palette, lower is brighter. The Options slider goes from 1 to 0.5 as in the original, the Palette menu from 0 to 2. |
 | `v_brightness` | `0` | yes | Palette → Brightness | Qrusty | Adds up to 32 to every color channel, from -1 to 1. |
 | `v_contrast` | `1` | yes | Palette → Contrast | Qrusty | Contrast, 0 to 2. |

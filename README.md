@@ -108,6 +108,7 @@ Memory is allocated as needed, so huge maps like The Immortal Lock load without 
   - A live display of the sticks and triggers
 - Held keys and D-pad directions repeat in menus
 - "Prev. weapon" in the key bindings menu
+- Key sequences: `bind #qqq "load quick"` loads when q is pressed three times in a row, `bind #fly fly` when the word is typed, with at most a second between keys. The keys typed so far show over the crosshair. Keys with a normal bind can't be part of one, so `unbind` them first, and a sequence that starts with a shorter one can't be finished. Only keys with a character work: `#mouse1` is the word, not the button
 - `-vimmode` makes h, j, k and l work as arrow keys
 
 ## Console

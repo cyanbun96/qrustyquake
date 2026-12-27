@@ -139,6 +139,7 @@ void Key_Init();
 void Key_ClearStates();
 void Key_WriteBindings(FILE *f);
 void Key_SetBinding(s32 keynum, c8 *binding);
+c8 *Key_TypedSequence();
 EX s32 sb_lines;                                                       // sbar.h
 void Sbar_Init();
 void Sbar_Changed();

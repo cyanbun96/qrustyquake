@@ -7,6 +7,15 @@ static bool menubound[256]; // if 1, can't be rebound while in menu
 static s32 keyshift[256]; // key to map to if shift held down in console
 static bool keydown[256];
 
+typedef struct keyseq_s { // bind #keys: typed one after another in the game
+	struct keyseq_s *next;
+	c8 *command;
+	c8 keys[MAX_KEYSEQ];
+} keyseq_t;
+static keyseq_t *keyseqs;
+static c8 seqtyped[MAX_KEYSEQ]; // the start of at least one sequence, or empty
+static f64 seqtime; // realtime of its last key
+
 keyname_t keynames[] = {
 	{ "TAB", K_TAB }, { "ENTER", K_ENTER }, { "ESCAPE", K_ESCAPE },
 	{ "SPACE", K_SPACE }, { "BACKSPACE", K_BACKSPACE },
@@ -348,10 +357,93 @@ void Key_SetBinding(s32 keynum, c8 *binding)
 	keybindings[keynum] = new;
 }
 
+static bool Key_IsBound(s32 key)
+{ return keybindings[key] && keybindings[key][0]; }
+
+static bool Key_IsSequence(const c8 *str)
+{ return str[0] == '#' && str[1]; } // a lone # is the key
+
+static bool Key_ParseSequence(const c8 *str, c8 *keys)
+{ // checks and lowercases the keys after the #, keys holds MAX_KEYSEQ
+	s32 l = strlen(++str);
+	bool ok = l < MAX_KEYSEQ;
+	for(s32 i = 0; ok && i <= l; i++){
+		keys[i] = str[i];
+		if(str[i] >= 'A' && str[i] <= 'Z') keys[i] += 'a' - 'A';
+		if(i < l) ok = str[i] > 32 && str[i] < 127 && str[i] != '"';
+	}
+	if(!ok) Con_Printf("\"#%s\" isn't a valid key sequence\n", str);
+	return ok;
+}
+
+static keyseq_t **Key_FindSequence(const c8 *keys)
+{ // the link to it, or the one at the end of the list
+	keyseq_t **s = &keyseqs;
+	while(*s && strcmp((*s)->keys, keys)) s = &(*s)->next;
+	return s;
+}
+
+static void Key_SetSequence(const c8 *keys, const c8 *command)
+{ // an empty command removes it
+	keyseq_t **link = Key_FindSequence(keys), *s = *link;
+	seqtyped[0] = 0; // may no longer start one
+	if(!command[0]){
+		if(!s) return;
+		*link = s->next;
+		Z_Free(s->command);
+		Z_Free(s);
+		return;
+	}
+	c8 *new = Z_Malloc(strlen(command) + 1);
+	strcpy(new, command);
+	if(s) Z_Free(s->command);
+	else{
+		s = *link = Z_Malloc(sizeof(*s));
+		s->next = NULL;
+		strcpy(s->keys, keys);
+	}
+	s->command = new;
+}
+
+c8 *Key_TypedSequence()
+{ // the keys of an unfinished sequence, for the screen
+	if(key_dest != key_game || realtime - seqtime > KEYSEQ_TIMEOUT)
+		seqtyped[0] = 0;
+	return seqtyped;
+}
+
+static void Key_TypeSequence(s32 key)
+{ // Keys with a bind of their own or without a character, like shift or the
+  // mouse, don't get in the way
+	if(!keyseqs || key <= 32 || key >= 127 || Key_IsBound(key)) return;
+	s32 l = strlen(Key_TypedSequence()); // under MAX_KEYSEQ - 1, a whole
+	seqtyped[l] = key; // sequence never stays
+	seqtyped[l + 1] = 0;
+	seqtime = realtime;
+	for(; seqtyped[0]; memmove(seqtyped, seqtyped + 1, strlen(seqtyped))){
+		keyseq_t *s = *Key_FindSequence(seqtyped);
+		if(s){
+			Cbuf_AddText(s->command);
+			Cbuf_AddText("\n");
+			seqtyped[0] = 0;
+			return;
+		}
+		l = strlen(seqtyped);
+		for(s = keyseqs; s; s = s->next)
+			if(!strncmp(s->keys, seqtyped, l)) return;
+	} // starts none: try without its first key
+}
+
 void Key_Unbind_f()
 {
 	if(Cmd_Argc() != 2){
 		Con_Printf("unbind <key> : remove commands from a key\n");
+		return;
+	}
+	if(Key_IsSequence(Cmd_Argv(1))){
+		c8 keys[MAX_KEYSEQ];
+		if(Key_ParseSequence(Cmd_Argv(1), keys))
+			Key_SetSequence(keys, "");
 		return;
 	}
 	s32 b = Key_StringToKeynum(Cmd_Argv(1));
@@ -363,7 +455,10 @@ void Key_Unbind_f()
 }
 
 void Key_Unbindall_f()
-{ for(s32 i = 0; i < 256; i++) if(keybindings[i]) Key_SetBinding(i, ""); }
+{
+	for(s32 i = 0; i < 256; i++) if(keybindings[i]) Key_SetBinding(i, "");
+	while(keyseqs) Key_SetSequence(keyseqs->keys, "");
+}
 
 void Key_Bind_f()
 {
@@ -371,16 +466,21 @@ void Key_Bind_f()
 	s32 c = Cmd_Argc();
 	if(c != 2 && c != 3){
 		Con_Printf("bind <key> [command] : attach a command to a key\n"
-		); return;
+			"bind #<keys> [command] : to keys typed in a row\n");
+		return;
 	}
-	s32 b = Key_StringToKeynum(Cmd_Argv(1));
-	if(b == -1){
+	c8 seq[MAX_KEYSEQ] = "";
+	if(Key_IsSequence(Cmd_Argv(1)) && !Key_ParseSequence(Cmd_Argv(1), seq))
+		return;
+	s32 b = seq[0] ? -1 : Key_StringToKeynum(Cmd_Argv(1));
+	if(b == -1 && !seq[0]){
 		Con_Printf("\"%s\" isn't a valid key\n", Cmd_Argv(1));
 		return;
 	}
 	if(c == 2){
-		if(keybindings[b]) Con_Printf("\"%s\" = \"%s\"\n", Cmd_Argv(1),
-				keybindings[b]);
+		keyseq_t *s = seq[0] ? *Key_FindSequence(seq) : NULL;
+		c8 *kb = seq[0] ? s ? s->command : NULL : keybindings[b];
+		if(kb) Con_Printf("\"%s\" = \"%s\"\n", Cmd_Argv(1), kb);
 		else Con_Printf("\"%s\" is not bound\n", Cmd_Argv(1));
 		return;
 	}
@@ -389,7 +489,20 @@ void Key_Bind_f()
 		if(i > 2) SDL_strlcat(cmd, " ", sizeof(cmd));
 		SDL_strlcat(cmd, Cmd_Argv(i), sizeof(cmd));
 	}
-	Key_SetBinding(b, cmd);
+	if(!seq[0]){
+		Key_SetBinding(b, cmd);
+		return;
+	}
+	if(cmd[0] == '+'){ // nothing would release it
+		Con_Printf("a key sequence can't hold down \"%s\"\n", cmd);
+		return;
+	}
+	for(c8 *k = seq; *k && cmd[0]; k++)
+		if(Key_IsBound(*k)){
+			Con_Printf("'%c' is already bound\n", *k);
+			return;
+		}
+	Key_SetSequence(seq, cmd);
 }
 
 static void Key_Bindlist_f()
@@ -401,6 +514,8 @@ static void Key_Bindlist_f()
 					keybindings[i]);
 			count++;
 		}
+	for(keyseq_t *s = keyseqs; s; s = s->next, count++)
+		Con_SafePrintf("   #%s \"%s\"\n", s->keys, s->command);
 	Con_SafePrintf("%i bindings\n", count);
 }
 
@@ -411,6 +526,11 @@ void Key_WriteBindings(FILE *f) // Writes lines containing "bind key value"
 		if(keybindings[i] && *keybindings[i])
 			fprintf(f, "bind \"%s\" \"%s\"\n",
 				Key_KeynumToString(i), keybindings[i]);
+	for(keyseq_t *s = keyseqs; s; s = s->next){
+		for(c8 *k = s->keys; *k; k++) // default.cfg may bind it again
+			if(!Key_IsBound(*k)) fprintf(f, "unbind \"%c\"\n", *k);
+		fprintf(f, "bind \"#%s\" \"%s\"\n", s->keys, s->command);
+	}
 }
 
 void Key_SetDefaults() // CyanBun96: some paks don't include a default.cfg,
@@ -585,6 +705,7 @@ void Key_Event(s32 key, bool down) // Should NOT be called during an interrupt!
 				Cbuf_AddText("\n");
 			}
 		}
+		if(key_dest == key_game) Key_TypeSequence(key);
 		return;
 	}
 	if(shift_down) key = keyshift[key];

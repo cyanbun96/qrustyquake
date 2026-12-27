@@ -241,6 +241,8 @@ Cmd_AddCommand2(cmdname,func,src_command) //regular console commands
 #define Cmd_AddCommand_ServerCommand(cmdname,func) \
 Cmd_AddCommand2(cmdname,func,src_server) //command came from a server
 #define MAX_ARGS 80
+#define MAX_KEYSEQ 32 // keys of a bind #keys, with the terminator
+#define KEYSEQ_TIMEOUT 1.0 // seconds to type the next one
 #define MOVE_NORMAL 0                                                 // world.h
 #define MOVE_NOMONSTERS 1
 #define MOVE_MISSILE 2
