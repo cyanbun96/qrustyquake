@@ -151,8 +151,8 @@ fail:
 void R_InitSkyBox()
 {
 	model_t *loadmodel = cl.worldmodel; // Manoel Kasimier - edited
-	// The loader leaves room for one box, and this can run twice on a loaded
-	// map: two level changes in a frame give the client two serverinfos
+	// The loader leaves room for one box, and this can run twice on a
+	// loaded map: two level changes in a frame send two serverinfos
 	s32 n = loadmodel->numsurfaces;
 	if(!n || !(loadmodel->surfaces[n-1].flags & SURF_DRAWSKYBOX)){
 		loadmodel->numsurfaces += 6;

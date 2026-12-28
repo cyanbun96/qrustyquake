@@ -488,7 +488,9 @@ void SV_WalkMove(edict_t *ent)
 	vec3_t oldorg, oldvel;
 	VectorCopy(ent->v.origin, oldorg);
 	VectorCopy(ent->v.velocity, oldvel);
-	trace_t steptrace, downtrace;
+	// SV_FlyMove sets it only at a step, but SV_WallFriction can get it
+	// after a move that ended stuck without one. No normal, no friction.
+	trace_t steptrace = {0}, downtrace;
 	s32 clip = SV_FlyMove(ent, host_frametime, &steptrace);
 	if(!(clip & 2)) return; // move didn't block on a step
 	if(!oldonground&&ent->v.waterlevel==0) return; //don't stair up mid-jump
@@ -684,11 +686,12 @@ void SV_Physics()
 		if(ent->free) continue;
 		if(pr_global_struct->force_retouch)
 			SV_LinkEdict(ent, 1);//force retouch even for stationary
-		// Only players walk. QC that copies a dead player's body can give
-		// the copy this too, when the player isn't tossed as the dead are
+		// Only players walk. QC that copies a dead player's body can
+		// give the copy this, if the player isn't tossed like the dead
 		if(i > svs.maxclients && ent->v.movetype == MOVETYPE_WALK){
-			Con_Printf("WARNING: %s (edict %i) can't walk, tossed\n",
-					PR_GetString(ent->v.classname), i);
+			Con_Printf("WARNING: %s (edict %i) can't walk, "
+				"tossed\n",
+				PR_GetString(ent->v.classname), i);
 			ent->v.movetype = MOVETYPE_TOSS;
 		}
 		if(i > 0 && i <= svs.maxclients)
