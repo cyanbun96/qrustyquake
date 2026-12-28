@@ -62,6 +62,10 @@ make clean
 
 if [ $force_link_glibc -eq 1 ]; then
     export CFLAGS="$FORCE_LINK_GLIBC_CFLAGS"
+    # link in one piece: LTO splits the program up and puts the header's
+    # .symver lines in the first part only, so that calls in the others get
+    # the newest symbols
+    export LDFLAGS="-flto-partition=none"
 fi
 
 make -O V=1 VERBOSE=1 -j$(nproc) PKGCONFIG="pkg-config --static"
