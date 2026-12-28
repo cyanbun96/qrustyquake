@@ -656,11 +656,13 @@ void ED_Print(edict_t *ed)
 // "\\" back as one, and that's the only escape this one reads in a save
 static void ED_WriteValue(FILE *f, s32 type, eval_t *val)
 {
+	const c8 *s = PR_UglyValueString(type, val), *e;
 	fputc('"', f);
-	for(const c8 *s = PR_UglyValueString(type, val); *s; s++){
-		if(*s == '\\') fputc('\\', f);
-		fputc(*s, f);
+	for(; (e = strchr(s, '\\')); s = e + 1){
+		fwrite(s, 1, e - s + 1, f); // up to the backslash, and it
+		fputc('\\', f);
 	}
+	fputs(s, f);
 	fputs("\"\n", f);
 }
 
