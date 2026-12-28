@@ -47,8 +47,9 @@ android {
 		minSdk 21
 		targetSdk 35
 		versionName "${qqver[1]}.${qqver[2]}.${qqver[3]}"
-		versionCode qqver[1].toInteger() * 10000
-			+ qqver[2].toInteger() * 100 + qqver[3].toInteger()
+		// the + ends the line: one starting with it is a new statement
+		versionCode qqver[1].toInteger() * 10000 +
+			qqver[2].toInteger() * 100 + qqver[3].toInteger()
 		resValue 'string', 'title', "QrustyQuake ${versionName}"
 		ndk.abiFilters 'arm64-v8a'
 	}
