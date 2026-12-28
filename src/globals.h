@@ -693,7 +693,7 @@ EX entity_t cl_temp_entities[MAX_TEMP_ENTITIES];                    // cl_tent.c
 EX beam_t cl_beams[MAX_BEAMS];
 void Cbuf_Waited();                                                     // cmd.c
 EX s32 safemode;                                                     // common.c
-EX c8 com_token[1024];
+EX c8 com_token[2048];
 EX s32 com_argc;
 EX c8 **com_argv;
 EX s32 msg_readcount;

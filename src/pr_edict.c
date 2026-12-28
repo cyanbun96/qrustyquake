@@ -997,6 +997,7 @@ const c8 *ED_ParseEdict(const c8 *data, edict_t *ent, bool save)
 					? CPE_ALLOWTRUNC : CPE_NOTRUNC);
 		if(!data)
 			Host_Error("ED_ParseEntity: EOF without closing brace");
+		if(!save) com_token[1023] = 0; // a save keeps no more than that
 		if(com_token[0] == '}')
 		    Host_Error("ED_ParseEntity: closing brace without data");
 		init = true;

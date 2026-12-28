@@ -511,6 +511,7 @@ void COM_AddExtension(c8 *path, const c8 *extension, size_t len)
 // The mode argument controls how overflow is handled:
 // - CPE_NOTRUNC: return NULL(abort parsing)
 // - CPE_ALLOWTRUNC: truncate com_token(ignore extra characters in this token)
+// com_token holds a save's longest value: 1023 characters, all doubled
 const c8 *COM_ParseEx(const c8 *data, cpe_mode mode)
 {
 	s32 len = 0;

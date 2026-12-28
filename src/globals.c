@@ -113,7 +113,7 @@ entity_t *cl_visedicts[MAX_VISEDICTS];
 entity_t cl_temp_entities[MAX_TEMP_ENTITIES];                       // cl_tent.c
 beam_t cl_beams[MAX_BEAMS];
 s32 safemode;                                                        // common.c
-c8 com_token[1024];
+c8 com_token[2048];
 s32 com_argc;
 c8 **com_argv;
 bool standard_quake = 1, rogue, hipnotic;
