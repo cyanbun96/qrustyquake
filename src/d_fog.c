@@ -547,7 +547,7 @@ static void R_FogSky(u8 *pdest, s32 x, s32 w, const u8 *bay)
 }
 
 void R_FogMarkAlloc()
-{ // before the sky or a translucent surface is drawn, on the main thread
+{ // before the sky or anything translucent is drawn, on the main thread
 	if(!fog_density) return;
 	s32 size = vid.width * vid.height;
 	if(fog_mark_size != size){

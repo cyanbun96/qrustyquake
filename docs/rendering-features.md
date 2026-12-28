@@ -34,7 +34,7 @@ Qrusty draws every one of them inside the palette, in portable C, without an RGB
 - the same worldspawn keys, files and QuakeC fields: `fog`, `skyfog`, `sky`, `wateralpha` and the other liquid keys, `alpha`, `scale`, `.lit` files, `gfx/env` skyboxes, `{` textures and MF_HOLEY models;
 - the same fog curve, fog commands and fades as Ironwail, and the same sky fog;
 - the same check as QuakeSpasm for whether a map was compiled for translucent water;
-- the same order as GL for fog on translucent surfaces: each layer fogged by its own depth.
+- the same order as GL for fog on translucent surfaces and models: each layer fogged by its own depth.
 
 Where Qrusty differs, the section says so, and most of the differences come from the palette: colors it doesn't have, a few more steps between fog levels, one light color per model. With every effect off (the Graphics menu's Classic preset), the picture is WinQuake's, see [rendering-parity.md](rendering-parity.md).
 
@@ -164,7 +164,7 @@ What ends up over what follows from that order and from what each step does with
 | `R_EdgeDrawing`, alpha pass | translucent liquids and brush entities, back to front, blended | tested, not written | what's under each span by its own z, then each texel by its own depth |
 | `R_DrawViewModel` | the weapon if it's opaque, nearer than all | tested and written | by `R_DrawFog` |
 | `R_DrawParticles` | particles | tested and written | by `R_DrawFog` |
-| `R_DrawTranslucentModels` | translucent models, far to near, blended over everything above | tested, not written | by `R_DrawFog`, at the depth behind them; over a translucent surface, which is fogged already, not at all |
+| `R_DrawTranslucentModels` | translucent models, far to near, blended over everything above | tested, not written | like the alpha pass |
 | `R_DrawViewModel` | the weapon if it's translucent, blended over everything | tested, not written | like the translucent models |
 | `R_DrawFog` | fog over every pixel not fogged yet | read | |
 | `D_WarpScreen` | the underwater warp | | `R_DrawFog` comes first, as the z-buffer isn't warped |
@@ -202,15 +202,15 @@ A fade starts from wherever the fog is, even halfway through another fade, as in
 
 ### Fog over translucent surfaces
 
-Windows and water write no z, so a post pass alone would fog them by whatever is behind them: a near waterfall over a far island would be fogged as far away as the island, and glass over the sky would come out the sky's fog color. GL gets `a * fog(texel) + (1 - a) * fog(behind)`, each part fogged by its own distance. Qrusty does the same: before each translucent span is drawn, `R_FogUnder` fogs what's under it by its own z and marks it as done, and `R_FogTexel` fogs each texel by the span's own depth before it's blended. The sky is fogged as it's drawn for the same reason, so translucent surfaces over the sky blend with fogged sky. Both alpha styles do it, and so do lit and Half-Life water. The result matches Ironwail renders of the same scenes.
+Windows and water write no z, so a post pass alone would fog them by whatever is behind them: a near waterfall over a far island would be fogged as far away as the island, and glass over the sky would come out the sky's fog color. GL gets `a * fog(texel) + (1 - a) * fog(behind)`, each part fogged by its own distance. Qrusty does the same: before each translucent span is drawn, `R_FogUnder` fogs what's under it by its own z and marks it as done, and `R_FogTexel` fogs each texel by the span's own depth before it's blended. The sky is fogged as it's drawn for the same reason, so translucent surfaces over the sky blend with fogged sky. Both alpha styles do it, and so do lit and Half-Life water, translucent models and a translucent weapon. The result matches Ironwail renders of the same scenes.
 
 ### Fog limits and costs
 
 - **Colors the palette can't reach** stay off: a pure red or saturated purple fog is the nearest dither the palette has.
 - **Fog color fades** rebuild the color tables every frame the rounded color changes, about 1 ms. Density fades cost almost nothing.
-- **Translucent particles in front of a translucent surface** fog what's behind twice. Translucent models and a translucent weapon get the fog of what shows through them, by its depth, which overdoes it for a near model over a far wall, and none over a translucent surface.
+- **Translucent particles in front of a translucent surface** fog what's behind twice.
 - **The void** outside the map is `r_clearcolor`, unfogged, as in Ironwail.
-- **Translucent surfaces** cost more with fog: 5% more cycles on a view with a waterfall, 11% where water fills the view.
+- **Translucent surfaces and models** cost more with fog: 5% more cycles on a view with a waterfall, 11% where water fills the view, 3% with a row of translucent models in it.
 
 ## B. Colored light and lit water
 
@@ -283,7 +283,6 @@ Sprites are drawn opaque whatever their alpha, as in Ironwail and QuakeSpasm, bu
 
 - **Translucent models are sorted by their origins**, not per pixel. Two that pass through each other are drawn one over the other whole, the one whose origin is nearer on top. They come after translucent liquids, windows and particles, so one under water or behind glass shows over it (see [Translucent liquids](#liquid-limits-and-costs)).
 - **No z within a model.** Where a translucent model covers itself, as an arm in front of a body does, Mix blends both layers and Dither shows whichever triangle came later. GPU ports without order-independent transparency blend both layers too.
-- **Fog** fogs a translucent model and what shows through it by the depth behind it, see [Fog](#fog-limits-and-costs).
 - **Per pixel** a blend is a load of the pixel under it and a load from the table; the stipple is a compare, and runs about 11% faster with everything on screen translucent (demo1 at 1080p, 254 fps against 225).
 - **The mixing table** can still be built mid-game, about a tenth of a second, when `r_alphastyle` is switched to Mix, or in a demo or on another's server, where only the QuakeC there knows that something will get an alpha. Once built it lasts until the palette changes.
 

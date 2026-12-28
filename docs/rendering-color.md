@@ -224,7 +224,7 @@ About 16 instructions a pixel. The mean of each pixel's dither follows the way t
 Most pixels are fogged in one pass after the frame is drawn, `R_DrawFog`, which `R_RenderView` calls before the underwater warp since the z-buffer isn't warped. Two kinds can't wait:
 
 - **Sky** is fogged as it's drawn (`R_FogMarkSky`), all at one level, the map's sky fog, and `R_DrawFog` leaves it alone. Its z is kept in `fog_mark` (4 bytes a pixel, xored with a per-frame key) to tell fogged pixels from the rest.
-- **Translucent surfaces** write no z, so the post pass would fog them by the depth of what's behind. Before each translucent span, `R_FogUnder` fogs and marks what's under it by its own z, and `R_FogTexel` fogs each texel by the span's depth before it's blended. The result is GL's, a * fog(texel) + (1 - a) * fog(what's behind).
+- **Translucent surfaces and models** write no z, so the post pass would fog them by the depth of what's behind. Before each translucent span, `R_FogUnder` fogs and marks what's under it by its own z, and `R_FogTexel` fogs each texel by the span's depth before it's blended. A model's spans are those of its triangles, and where they overlap, what's under them is fogged once, as it's marked by then. The result is GL's, a * fog(texel) + (1 - a) * fog(what's behind).
 
 A color change rebuilds `fog_pair` in about 0.7 ms, plus about 0.3 ms for the sky table below, so a fog color fade rebuilds every frame its rounded color changes. A density change rebuilds `fog_level` only, in 0.05 ms.
 
@@ -336,7 +336,7 @@ Per pixel, the costs on top of WinQuake's texel fetch are: a dithered texture's 
 - **`lit_lut` quantizes to 6 bits a channel, rounding down**, a small quirk left as it is. On a map with a .lit file even white light goes through it: with id1's palette, 9 of the 256 colors come back as a different color in LAB, 3 of them fullbrights, the worst channel off by 7 (28 colors in RGB, worst by 8). Models skip the table under gray light and for fullbright texels; surfaces don't.
 - **One light color per model.** A model's tint is the light color at its origin, so a model half in red light and half in blue is one color.
 - **Colors the palette can't reach stay wrong**, under every method tried: fog of pure red or saturated purple, and sky blues. Flat out-of-gamut blue in a skybox keeps a light and dark column pair at face edges, right on average.
-- **Translucent particles in front of a translucent surface** fog the background twice: the particle writes z and the post pass fogs again. Translucent models write no z, so they're fogged with what shows through them, by its depth, and over a translucent surface not at all.
+- **Translucent particles in front of a translucent surface** fog the background twice: the particle writes z and the post pass fogs again.
 - **The mixing table can still be built mid-game**, about a tenth of a second, when only QuakeC sets an alpha after the map loads, or when `r_alphastyle` is switched to Mix.
 - **Fog color fades rebuild `fog_pair` every frame** the rounded color changes, about 1 ms; it isn't spread over frames.
 - **Mip rebuilding uses the game palette**, not a map's own palette.

@@ -133,6 +133,20 @@ static void D_PolysetDrawNow()
 		D_DrawNonSubdiv();
 }
 
+// The fog for n pixels of a translucent model from screen column x of row y:
+// what's under them gets it by its own depth, as under a translucent surface,
+// and f is for R_FogTexel. 0 without fog, or if they're not all in the view:
+// between two frames a model can leave the box R_AliasCheckBBox tested.
+static bool D_PolysetFog(s32 x, s32 y, s32 n, fogrow_t *f)
+{
+	const vrect_t *r = &r_refdef.vrect;
+	if(!fog_density || x < r->x || x + n > r->x + r->width
+			|| y < r->y || y >= r->y + r->height)
+		return 0;
+	espan_t span = {x, y, n, NULL};
+	return R_FogUnder(&span, f);
+}
+
 // A pixel of a model drawn by points or by subdivision that passed the depth
 // test, z its depth at zbuf. colormap is the row of its light. Like
 // D_PolysetPlot, a translucent one writes no z.
@@ -145,12 +159,16 @@ Q_SIL void D_PolysetPixel(s32 x, s32 y, const u8 *colormap, s32 texel,
 	if(d_rgblight && texel < 0xE0)
 		pix = d_rgbpix[pix];
 	u8 *dest = &d_viewbuffer[d_scantable[y] + x];
-	if(r_alphastyle.value == 0 && d_entalpha != 1)
+	fogrow_t fog;
+	if(r_alphastyle.value == 0 && d_entalpha != 1){
+		if(D_PolysetFog(x, y, 1, &fog))
+			pix = R_FogTexel(&fog, pix, z, x);
 		*dest = color_mix_lut[*dest][pix]
 			[(s32)(d_entalpha * FOG_LUT_LEVELS)];
-	else if(r_alphastyle.value == 1 && d_entalpha != 1){
+	}else if(r_alphastyle.value == 1 && d_entalpha != 1){
 		if(d_bayer[y & 7][x & 7] < D_DitherLevel(d_entalpha))
-			*dest = pix;
+			*dest = D_PolysetFog(x, y, 1, &fog) ?
+				R_FogTexel(&fog, pix, z, x) : pix;
 	}else{
 		*dest = pix;
 		*zbuf = z;
@@ -223,6 +241,8 @@ void D_PolysetBeginModel(bool cull)
 	d_cutout = currententity->model->flags & MF_HOLEY ? 0xFF : 0x100;
 	if(r_alphastyle.value == 0 && d_entalpha != 1 && !fog_lut_built)
 		R_BuildColorMixLUT(0);
+	if(d_entalpha != 1)
+		R_FogMarkAlloc(); // for D_PolysetFog, on any thread
 	d_modelverts = NULL;
 	d_alias = NULL;
 	if(!r_threaded)
@@ -765,12 +785,13 @@ Q_SIL u8 D_PolysetDitheredTexel(const skinwalk_t *k, s32 sfrac, s32 tfrac)
 		: k->skin[k->row * k->skinw + k->col]; // *ptex
 }
  
-// bay and row are d_bayer's row and the screen row of pdest, for stipple.
-// Translucent pixels write no z, like translucent surfaces: what's drawn
+// bay and row are d_bayer's row and the screen row of pdest, for stipple and
+// fog. Translucent pixels write no z, like translucent surfaces: what's drawn
 // after them behind them would be hidden, and the fog pass would fog what
-// shows through them by their depth.
+// shows through them by their depth. fog is D_PolysetFog's for their own.
 Q_SIL void D_PolysetPlot(const polysetstyle_t *st, u8 texel, s32 light,
-		u8 *pdest, s32 *pz, s32 zi, const u8 *bay, const u8 *row)
+		u8 *pdest, s32 *pz, s32 zi, const u8 *bay, const u8 *row,
+		const fogrow_t *fog)
 {
 	if(texel == st->cutout)
 		return;
@@ -779,11 +800,14 @@ Q_SIL void D_PolysetPlot(const polysetstyle_t *st, u8 texel, s32 light,
 		pix = st->rgbpix[pix];
 	switch(st->blend){
 	case BLEND_MIX:
+		if(fog)
+			pix = R_FogTexel(fog, pix, zi, pdest - row);
 		*pdest = color_mix_lut[*pdest][pix][st->mixlevel];
 		break;
 	case BLEND_STIPPLE:
 		if(bay[(pdest - row) & 7] < st->level)
-			*pdest = pix;
+			*pdest = fog ? R_FogTexel(fog, pix, zi, pdest - row)
+				: pix;
 		break;
 	default:
 		*pdest = pix;
@@ -806,8 +830,10 @@ Q_SIL void D_PolysetClampSpanLight(s32 *light, s32 *lstep, s32 count)
 		*lstep = -*light / (count - 1);
 }
 
+// fog is D_PolysetFog's for a translucent span, NULL without fog
 Q_SIL void D_PolysetDrawSpan(const spanpackage_t *span, s32 count,
-		const polysetstyle_t *st, s32 sample, skinwalk_t *k)
+		const polysetstyle_t *st, s32 sample, skinwalk_t *k,
+		const fogrow_t *fog)
 {
 	u8 *pdest = span->pdest;
 	s32 *pz = span->pz;
@@ -826,7 +852,10 @@ Q_SIL void D_PolysetDrawSpan(const spanpackage_t *span, s32 count,
 	u32 zistep = r_zistepx;
 	s32 ststep = a_ststepxwhole, sstep = a_sstepxfrac;
 	const u8 *bay = NULL, *row = NULL;
-	if(st->blend == BLEND_STIPPLE){
+	fogrow_t f = {0};
+	if(fog)
+		f = *fog;
+	if(fog || st->blend == BLEND_STIPPLE){
 		s32 y = (pdest - d_viewbuffer) / screenwidth;
 		bay = d_bayer[y & 7];
 		row = d_viewbuffer + y * screenwidth;
@@ -838,7 +867,7 @@ Q_SIL void D_PolysetDrawSpan(const spanpackage_t *span, s32 count,
 			u8 texel = sample == TEXSAMPLE_DITHERED ?
 			  D_PolysetDitheredTexel(k, sfrac, tl >> 16) : *ptex;
 			D_PolysetPlot(st, texel, tl & 0xFFFF, pdest, pz,
-					(s32)zi, bay, row);
+					(s32)zi, bay, row, fog ? &f : NULL);
 		}
 		pdest++;
 		pz++;
@@ -855,6 +884,25 @@ Q_SIL void D_PolysetDrawSpan(const spanpackage_t *span, s32 count,
 		if(sample == TEXSAMPLE_DITHERED)
 			D_SkinWalkStep(k, scarry, tcarry);
 	}while(--count);
+}
+
+// A translucent span with fog, out of line like D_DrawSpanFogged. 0 if there
+// is none for it.
+static Q_NOINLINE bool D_PolysetDrawSpanFogged(const spanpackage_t *span,
+		s32 count, const polysetstyle_t *st, s32 sample, skinwalk_t *k)
+{
+	s32 pixel = (u8 *)span->pdest - d_viewbuffer;
+	s32 y = pixel / screenwidth;
+	fogrow_t fog;
+	if(!D_PolysetFog(pixel - y * screenwidth, y, count, &fog))
+		return 0;
+	if(sample == TEXSAMPLE_DITHERED)
+		D_PolysetDrawSpan(span, count, st, TEXSAMPLE_DITHERED, k,
+				&fog);
+	else
+		D_PolysetDrawSpan(span, count, st, TEXSAMPLE_NEAREST, k,
+				&fog);
+	return 1;
 }
  
 Q_SIL s32 D_PolysetNextSpanWidth(const spanpackage_t *span)
@@ -893,9 +941,12 @@ Q_SIL void D_PolysetDrawSpansImpl(spanpackage_t *pspanpackage, s32 y,
 			break;
 		s32 count = D_PolysetNextSpanWidth(pspanpackage);
 		if(count > 0 && (!banded || y >= d_bandy0)
-				&& D_PolysetSpanInBounds(pspanpackage, count))
+				&& D_PolysetSpanInBounds(pspanpackage, count)
+				&& (st.blend == BLEND_OPAQUE
+				|| !D_PolysetDrawSpanFogged(pspanpackage,
+					count, &st, sample, &k)))
 			D_PolysetDrawSpan(pspanpackage, count, &st, sample,
-					&k);
+					&k, NULL);
 		pspanpackage++;
 		y++;
 	}while(pspanpackage->count != -999999);
