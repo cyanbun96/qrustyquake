@@ -288,9 +288,25 @@ jobs:
           }
           install || { sleep 60; install; } || { sleep 60; install; }
 
+      # forks and their pull requests don't have the secrets
       - name: Build
         working-directory: android
-        run: JAVA_HOME=$JAVA_HOME_17_X64 ./gradlew assembleRelease
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            export ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/android.p12
+            echo "$KEYSTORE" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          else
+            echo "::notice::No signing key, this APK has a new debug key"
+          fi
+          JAVA_HOME=$JAVA_HOME_17_X64 ./gradlew assembleRelease
+
+      - name: Show the APK's certificate
+        run: >
+          $(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1) verify
+          --print-certs android/build/outputs/apk/release/*.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7

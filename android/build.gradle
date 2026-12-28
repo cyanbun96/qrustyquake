@@ -2,8 +2,10 @@
 // local.properties with sdk.dir) and the NDK and CMake versions below.
 //   ./gradlew assembleRelease
 //   adb install build/outputs/apk/release/qrustyquake-release.apk
-// The release build is signed with the debug key so it installs as it is,
-// the debug build has unoptimized native code and is too slow to play.
+// The release build is signed so it installs as it is, the debug build has
+// unoptimized native code and is too slow to play. CI signs with the key in
+// ANDROID_KEYSTORE_FILE, always the same one, so its builds install over each
+// other. Without one it's the debug key, which is different on every machine.
 // The game data goes in the qrustyquake folder of the shared storage, or
 // another folder picked on the screen before the game, which also asks for
 // "All files access".
@@ -33,6 +35,9 @@ def sdlaar(String repo, String lib, String ver, String sha256)
 	return aar
 }
 
+def keystore = System.getenv('ANDROID_KEYSTORE_FILE')
+def storepass = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+
 android {
 	namespace 'io.github.cyanbun96.qrustyquake'
 	compileSdk 35
@@ -57,8 +62,18 @@ android {
 		path '../CMakeLists.txt'
 		version '3.31.6'
 	}
+	if(keystore) signingConfigs {
+		release {
+			storeFile file(keystore)
+			storeType 'pkcs12' // has one password for both
+			storePassword storepass
+			keyAlias 'qrustyquake'
+			keyPassword storepass
+		}
+	}
 	buildTypes.release {
-		signingConfig signingConfigs.debug
+		signingConfig keystore ? signingConfigs.release
+			: signingConfigs.debug
 		externalNativeBuild.cmake.arguments '-DCMAKE_BUILD_TYPE=Release'
 	}
 	lint.abortOnError false
