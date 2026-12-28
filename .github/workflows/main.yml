@@ -1,8 +1,11 @@
 name: Build
 
+# LICENSE is not on these lists, the DOS build ships it
 on:
   push:
+    paths-ignore: ['docs/**', 'screenshots/**', '**.md']
   pull_request:
+    paths-ignore: ['docs/**', 'screenshots/**', '**.md']
 
 jobs:
   windows:

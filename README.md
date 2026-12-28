@@ -237,7 +237,7 @@ Build requirements (v1.0.3):
 | **Android Termux** | AArch64 | Hardware | 1.0.3 | Ran through X11 with touch controls. *Unpleasant*. |
 | **Web (Emscripten)** | WebAssembly | Browsers | 1.0.3 | Originally by Erysdren, CMakeLists updated by Pup Luka (5b68511). Hosted on [qrustyquake.pages.dev](https://qrustyquake.pages.dev/) |
 
-GitHub Actions builds Windows, the Linux AppImages (x86_64, x86, AArch64 and armhf), DOS and the Android APK on every push.
+GitHub Actions builds Windows, the Linux AppImages (x86_64, x86, AArch64 and armhf), DOS and the Android APK on every push that changes more than documentation.
 
 # Credits
 
