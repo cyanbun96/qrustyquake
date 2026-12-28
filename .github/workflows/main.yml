@@ -99,6 +99,45 @@ jobs:
           path: AppImage/qrustyquake*-static.tar.gz
           if-no-files-found: error
 
+  # plays the shareware's demo1 on the build above and on a sanitizer build
+  linux-test:
+    needs: linux-appimage
+    runs-on: ubuntu-26.04 # the first with a libsdl3-dev
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Get the shareware from the cache
+        uses: actions/cache@v6
+        with:
+          path: build/shareware/id1/pak0.pak
+          key: quake106-pak0
+
+      - name: Download static binary
+        uses: actions/download-artifact@v8
+        with:
+          name: qrustyquake-linux-static
+          path: build
+
+      - name: Play demo1
+        run: |
+          tar xzf build/qrustyquake*-static.tar.gz -C build
+          .github/play-demo.sh build/qrustyquake
+
+      # no SDL3_mixer in Ubuntu, so this one has no music
+      - name: Build with sanitizers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl3-dev
+          FLAGS="-fsanitize=address,undefined,float-cast-overflow"
+          FLAGS="$FLAGS -fno-omit-frame-pointer"
+          CFLAGS=$FLAGS LDFLAGS=$FLAGS make -C src -j$(nproc) \
+            BUILD_TYPE=debug DEBUG_FLAGS="-g -O1"
+
+      - name: Play demo1 with sanitizers
+        run: .github/play-demo.sh src/qrustyquake
+
   linux-appimage-aarch64:
     runs-on: ubuntu-24.04-arm
 
