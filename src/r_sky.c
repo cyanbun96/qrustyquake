@@ -151,16 +151,20 @@ fail:
 void R_InitSkyBox()
 {
 	model_t *loadmodel = cl.worldmodel; // Manoel Kasimier - edited
-	r_skyfaces = loadmodel->surfaces + loadmodel->numsurfaces;
-	loadmodel->numsurfaces += 6;
-	r_skyverts = loadmodel->vertexes + loadmodel->numvertexes;
-	loadmodel->numvertexes += 8;
-	static medge_t *r_skyedges;
-	r_skyedges = loadmodel->edges + loadmodel->numedges;
-	loadmodel->numedges += 12;
-	static s32 *r_skysurfedges;
-	r_skysurfedges = loadmodel->surfedges + loadmodel->numsurfedges;
-	loadmodel->numsurfedges += 24;
+	// The loader leaves room for one box, and this can run twice on a loaded
+	// map: two level changes in a frame give the client two serverinfos
+	s32 n = loadmodel->numsurfaces;
+	if(!n || !(loadmodel->surfaces[n-1].flags & SURF_DRAWSKYBOX)){
+		loadmodel->numsurfaces += 6;
+		loadmodel->numvertexes += 8;
+		loadmodel->numedges += 12;
+		loadmodel->numsurfedges += 24;
+	}
+	r_skyfaces = loadmodel->surfaces + loadmodel->numsurfaces - 6;
+	r_skyverts = loadmodel->vertexes + loadmodel->numvertexes - 8;
+	medge_t *r_skyedges = loadmodel->edges + loadmodel->numedges - 12;
+	s32 *r_skysurfedges = loadmodel->surfedges
+				+ loadmodel->numsurfedges - 24;
 	memset(r_skyfaces, 0, 6 * sizeof(*r_skyfaces));
 	for(s32 i = 0; i < 6; i++){
 		r_skyplanes[i].normal[skybox_planes[i*2]] = 1;
