@@ -72,8 +72,15 @@ if [ "$GAME_ARCH" = "x86" ]; then
     DOCKER_OPTS="--security-opt seccomp=unconfined"
 fi
 
+# 125 is docker's own exit status, not the build's: on CI that's mostly a
+# failed pull of the image, so try again in a minute
+TRIES=1
+if [ -n "$CI" ]; then
+    TRIES=3
+fi
+
 # produces "qrustyquake.AppImage" and static "qrustyquake" binaries
-docker run \
+until docker run \
 	--platform="$PLATFORM" \
 	--rm \
 	$DOCKER_OPTS \
@@ -81,6 +88,14 @@ docker run \
 	-e HOST_UID="$(id -u)" \
 	-e HOST_GID="$(id -g)" \
 	"$IMAGE_NAME"
+do
+    STATUS=$?
+    TRIES=$((TRIES - 1))
+    if [ $STATUS -ne 125 ] || [ $TRIES -eq 0 ]; then
+        exit $STATUS
+    fi
+    sleep 60
+done
 
 BASENAME=$GAME_BIN-$GAME_VERSION-linux-$GAME_ARCH
 

@@ -71,7 +71,9 @@ cd ../AppImage
 trap 'rm -rf $APPDIR; chown -R $HOST_UID:$HOST_GID ..' EXIT
 
 if [ ! -x $DEPLOYBIN ]; then
-    wget https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20250213-2/$DEPLOYBIN \
+    wget --retry-on-host-error --retry-connrefused \
+         --retry-on-http-error=429,500,502,503,504 \
+         https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20250213-2/$DEPLOYBIN \
          https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/$DEPLOYBIN_PLUGIN
     chmod +x $DEPLOYBIN $DEPLOYBIN_PLUGIN
 fi

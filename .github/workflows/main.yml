@@ -159,6 +159,22 @@ jobs:
         with:
           fetch-depth: 0 # tags too, for git describe in the version command
 
+      # GitHub has dropped 32-bit ARM: its newer machines' CPUs can't run it
+      # and the build container dies with "exec format error". The older ones
+      # still can, much faster than QEMU, and a job gets either
+      - name: Check for 32-bit ARM
+        id: arm32
+        run: >
+          if setarch linux32 true; then
+          echo native=true >> "$GITHUB_OUTPUT"; else
+          echo "::notice::This CPU has no 32-bit ARM, building in QEMU"; fi
+
+      - name: Set up QEMU
+        if: steps.arm32.outputs.native != 'true'
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm
+
       - name: Build AppImage
         working-directory: AppImage
         run: ./build.sh linux/arm/v7
@@ -209,9 +225,13 @@ jobs:
           fetch-depth: 0 # tags too, for git describe in the version command
 
       - name: Install NDK and CMake
-        run: >
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
-          "ndk;28.2.13676358" "cmake;3.31.6"
+        # sdkmanager gives up when a download breaks off
+        run: |
+          install() {
+            $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
+              "ndk;28.2.13676358" "cmake;3.31.6"
+          }
+          install || { sleep 60; install; } || { sleep 60; install; }
 
       - name: Build
         working-directory: android

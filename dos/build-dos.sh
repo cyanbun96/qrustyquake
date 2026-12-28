@@ -99,6 +99,10 @@ DJGPP_TAR=djgpp-linux64-gcc1220.tar.bz2
 DJGPP_URL=https://github.com/andrewwutw/build-djgpp/releases/download/v3.4
 DJGPP_SHA=8464f17017d6ab1b2bb2df4ed82357b5bf692e6e2b7fee37e315638f3d505f00
 CWS_URL=https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
+# for when delorie.com is down: its author's site and a mirror of delorie
+CWS_URL2=https://sandmann.dotster.com/cwsdpmi/csdpmi7b.zip
+CWS_URL3=https://www.mirrorservice.org/sites/ftp.delorie.com/pub/djgpp
+CWS_URL3=$CWS_URL3/current/v2misc/csdpmi7b.zip
 CWS_SHA=deacda0488e1cdd7c4a9f32fab45662b34c0ed6b2d7d4d13bc07041b62004a8c
 CWS_SRC=https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7s.zip
 
@@ -144,26 +148,44 @@ work=$(cd "$work" && pwd)
 case $work in *[[:space:]]*) die "the work directory path has spaces";; esac
 dl=$work/downloads
 
-download() { # url sha256 file
-	if [ ! -f "$3" ]; then
-		echo "downloading $1"
-		curl -fsSL -o "$3.part" "$1"
-		mv "$3.part" "$3"
-	fi
-	echo "$2  $3" | sha256sum -c --quiet - || die "$3: wrong checksum"
+retry() { # command...
+	"$@" && return
+	for pause in 20 60; do
+		echo "failed, trying again in $pause seconds" >&2
+		sleep $pause
+		"$@" && return
+	done
+	return 1
+}
+fetch() { # file url...
+	out=$1
+	shift
+	for url; do
+		echo "downloading $url"
+		curl -fsSL --connect-timeout 30 -o "$out.part" "$url" &&
+			mv "$out.part" "$out" && return
+	done
+	return 1
+}
+download() { # sha256 file url [the same file elsewhere...]
+	sum=$1
+	shift
+	[ -f "$1" ] || retry fetch "$@" || die "couldn't download $1"
+	echo "$sum  $1" | sha256sum -c --quiet - || die "$1: wrong checksum"
 }
 checkout() { # url ref dir [commit it must be]
 	[ -d "$3/.git" ] || git init -q "$3"
 	echo "fetching $1 $2"
-	git -C "$3" fetch -q --depth 1 "$1" "$2"
+	retry git -C "$3" fetch -q --depth 1 "$1" "$2" ||
+		die "couldn't fetch $1 $2"
 	git -C "$3" checkout -q --force FETCH_HEAD
 	git -C "$3" clean -q -fdx
 	[ -z "${4-}" ] || [ "$(git -C "$3" rev-parse HEAD)" = "$4" ] ||
 		die "$1 $2 is not $4"
 }
 
-download "$DJGPP_URL/$DJGPP_TAR" $DJGPP_SHA "$dl/$DJGPP_TAR"
-download "$CWS_URL" $CWS_SHA "$dl/csdpmi7b.zip"
+download $DJGPP_SHA "$dl/$DJGPP_TAR" "$DJGPP_URL/$DJGPP_TAR"
+download $CWS_SHA "$dl/csdpmi7b.zip" "$CWS_URL" "$CWS_URL2" "$CWS_URL3"
 rm -rf "$work/djgpp" "$work/cwsdpmi" "$work/qrustyquake"
 tar -xjf "$dl/$DJGPP_TAR" -C "$work"
 "$work/djgpp/bin/i586-pc-msdosdjgpp-ar" --version >/dev/null 2>&1 ||
