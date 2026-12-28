@@ -684,6 +684,13 @@ void SV_Physics()
 		if(ent->free) continue;
 		if(pr_global_struct->force_retouch)
 			SV_LinkEdict(ent, 1);//force retouch even for stationary
+		// Only players walk. QC that copies a dead player's body can give
+		// the copy this too, when the player isn't tossed as the dead are
+		if(i > svs.maxclients && ent->v.movetype == MOVETYPE_WALK){
+			Con_Printf("WARNING: %s (edict %i) can't walk, tossed\n",
+					PR_GetString(ent->v.classname), i);
+			ent->v.movetype = MOVETYPE_TOSS;
+		}
 		if(i > 0 && i <= svs.maxclients)
 			SV_Physics_Client(ent, i);
 		else if(ent->v.movetype==MOVETYPE_PUSH) SV_Physics_Pusher(ent);
