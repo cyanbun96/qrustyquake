@@ -381,11 +381,7 @@ if(svs.maxclients != 1){ Con_Printf("Can't save multiplayer games.\n"); return;}
 		if(!sv.lightstyles[i] || !*sv.lightstyles[i])
 			fprintf(f, " %i", i);
 	fprintf(f, "\n");
-	ED_WriteGlobals(f);
-	for(s32 i = 0; i < qcvm->num_edicts; i++){
-		ED_Write(f, EDICT_NUM(i));
-		fflush(f);
-	}
+	ED_WriteSave(f);
 	fclose(f);
 	PR_SwitchQCVM(NULL);
 	if(Cmd_Argc()!=3)Con_Printf("done.\n");

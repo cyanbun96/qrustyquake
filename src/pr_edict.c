@@ -95,6 +95,40 @@ void PR_SaveFloat(c8 *s, size_t n, f64 v, s32 digits)
 		snprintf(s, n, "%.*g", p, v);
 }
 
+// What PR_SaveFloat writes for an f32, without printf where %f will do. v has
+// 24 bits and a million 20, so an f64 holds the product as it is: rounded it's
+// the digits of %f, and those over a million are what atof reads
+static void PR_SaveF32(c8 *s, size_t n, f32 v)
+{
+	c8 t[32];
+	f64 k = rint((f64)v * 1000000);
+	if(fabs((f64)v) < 1e10 && (f32)(k / 1000000) == v){
+		s32 i = sizeof(t) - 1;
+		t[i] = 0;
+		u64 d = fabs(k);
+		for(s32 j = 0; j < 6; j++, d /= 10) t[--i] = '0' + d % 10;
+		t[--i] = '.';
+		do t[--i] = '0' + d % 10; while(d /= 10);
+		if(signbit(v)) t[--i] = '-';
+		if(sizeof(t) - 1 - i <= 16){
+			SDL_strlcpy(s, t + i, n);
+			return;
+		}
+	}
+	s32 p = 7; // the most that need %g take 7 digits or more
+	snprintf(s, n, "%.*g", p, v);
+	if((f32)atof(s) != v){
+		while(p < 9 && (f32)atof(s) != v)
+			snprintf(s, n, "%.*g", ++p, v);
+		return;
+	}
+	while(p > 1){ // fewer, as long as they give v
+		snprintf(t, sizeof(t), "%.*g", --p, v);
+		if((f32)atof(t) != v) return;
+		SDL_strlcpy(s, t, n);
+	}
+}
+
 // (etype_t type, eval_t *val)
 // Returns a string describing *data in a type specific manner
 // Easier to parse than PR_ValueString
@@ -106,7 +140,7 @@ static const c8 *PR_UglyValueString(s32 type, eval_t *val)
     type &= ~DEF_SAVEGLOBAL;
     switch(type){
     case ev_string:
-	snprintf(line, sizeof(line), "%s", PR_GetString(val->string));
+	SDL_strlcpy(line, PR_GetString(val->string), sizeof(line));
 	break;
     case ev_entity:
 	snprintf(line, sizeof(line), "%i", 
@@ -114,24 +148,25 @@ static const c8 *PR_UglyValueString(s32 type, eval_t *val)
 	break;
     case ev_function:
 	f = qcvm->functions + val->function;
-	snprintf(line, sizeof(line), "%s", PR_GetString(f->s_name));
+	SDL_strlcpy(line, PR_GetString(f->s_name), sizeof(line));
 	break;
     case ev_field:
 	def = ED_FieldAtOfs( val->_int );
-	snprintf(line, sizeof(line), "%s", PR_GetString(def->s_name));
+	SDL_strlcpy(line, PR_GetString(def->s_name), sizeof(line));
 	break;
     case ev_void:
 	snprintf(line, sizeof(line), "void");
 	break;
     case ev_float:
-	PR_SaveFloat(line, sizeof(line), val->_float, 9);
+	PR_SaveF32(line, sizeof(line), val->_float);
 	break;
-    case ev_vector:{
-	c8 v[3][32];
-	for(s32 i = 0; i < 3; i++)
-		PR_SaveFloat(v[i], sizeof(v[i]), val->vector[i], 9);
-	snprintf(line, sizeof(line), "%s %s %s", v[0], v[1], v[2]);
-	break;}
+    case ev_vector:
+	for(s32 i = 0, n = 0; i < 3; i++){
+		if(i) line[n++] = ' ';
+		PR_SaveF32(line + n, sizeof(line) - n, val->vector[i]);
+		n += strlen(line + n);
+	}
+	break;
     default:
 	snprintf(line, sizeof(line), "bad type %i", type);
 	break;
@@ -652,51 +687,118 @@ void ED_Print(edict_t *ed)
 }
 
 
-// A key's value in a save, quoted. Backslashes doubled: every loader reads
-// "\\" back as one, and that's the only escape this one reads in a save
-static void ED_WriteValue(FILE *f, s32 type, eval_t *val)
+// A save is written in small pieces by the hundred thousand, which stdio
+// would spend longer on than all the rest: they gather here first
+static struct { FILE *f; size_t n; c8 buf[1 << 16]; } saveout;
+
+static void ED_SaveFlush()
 {
-	const c8 *s = PR_UglyValueString(type, val), *e;
-	fputc('"', f);
-	for(; (e = strchr(s, '\\')); s = e + 1){
-		fwrite(s, 1, e - s + 1, f); // up to the backslash, and it
-		fputc('\\', f);
-	}
-	fputs(s, f);
-	fputs("\"\n", f);
+	fwrite(saveout.buf, 1, saveout.n, saveout.f);
+	saveout.n = 0;
 }
 
-void ED_Write(FILE *f, edict_t *ed)
-{ // For savegames
-	fprintf(f, "{\n");
-	if(ed->free){ fprintf(f, "}\n"); return; }
-	for(s32 i = 1; i < qcvm->progs->numfielddefs; i++){
-		ddef_t *d = &qcvm->fielddefs[i];
-		const c8 *name = PR_GetString(d->s_name);
-		s32 j = strlen(name);
-		if(j > 1 && name[j - 2] == '_')
-			continue; // skip _x, _y, _z vars
-		s32 *v = (s32 *)((c8 *)&ed->v + d->ofs*4);
+Q_SIL void ED_SaveText(const c8 *s, size_t n)
+{
+	if(n > sizeof(saveout.buf) - saveout.n) ED_SaveFlush();
+	if(n > sizeof(saveout.buf)){
+		fwrite(s, 1, n, saveout.f);
+		return;
+	}
+	memcpy(saveout.buf + saveout.n, s, n);
+	saveout.n += n;
+}
+
+static void ED_SaveString(const c8 *s){ ED_SaveText(s, strlen(s)); }
+
+// A key's value in a save, quoted. Backslashes doubled: every loader reads
+// "\\" back as one, and that's the only escape this one reads in a save
+static void ED_WriteValue(s32 type, eval_t *val)
+{
+	const c8 *s = PR_UglyValueString(type, val), *e;
+	ED_SaveText("\"", 1);
+	for(; (e = strchr(s, '\\')); s = e + 1){
+		ED_SaveText(s, e - s + 1); // up to the backslash, and it
+		ED_SaveText("\\", 1);
+	}
+	ED_SaveString(s);
+	ED_SaveText("\"\n", 2);
+}
+
+static void ED_Write(edict_t *ed, const ddef_t *d, const ddef_t *end)
+{ // For savegames, with the fields from d to end
+	c8 num[64];
+	ED_SaveText("{\n", 2);
+	if(ed->free){ ED_SaveText("}\n", 2); return; }
+	for(; d < end; d++){
+		s32 *v = (s32 *)&ed->v + d->ofs;
 		// if the value is still all 0, skip the field
-		s32 type = d->type & ~DEF_SAVEGLOBAL;
-		if(type >= NUM_TYPE_SIZES) continue;
-		for(j = 0; j < type_size[type]; j++)
-			if(v[j]) break;
-		if(j == type_size[type]) continue;
-		fprintf(f, "\"%s\" ", name);
-		ED_WriteValue(f, d->type, (eval_t *)v);
+		if(!v[0] && (d->type != ev_vector || (!v[1] && !v[2])))
+			continue;
+		const c8 *name = PR_GetString(d->s_name);
+		size_t j = strlen(name);
+		ED_SaveText("\"", 1);
+		ED_SaveText(name, j);
+		ED_SaveText("\" ", 2);
+		ED_WriteValue(d->type, (eval_t *)v);
 		// a builtin the progs has no name for is saved as "", the null
 		// function: its number goes in a key other loaders skip
-		if(type != ev_function) continue;
+		if(d->type != ev_function) continue;
 		dfunction_t *fn = qcvm->functions + *v;
-		if(fn->first_statement < 0 && !*PR_GetString(fn->s_name))
-			fprintf(f, "\"_%s\" \"#%i\"\n", name,
+		if(fn->first_statement < 0 && !*PR_GetString(fn->s_name)){
+			ED_SaveText("\"_", 2);
+			ED_SaveText(name, j);
+			snprintf(num, sizeof(num), "\" \"#%i\"\n",
 						-fn->first_statement);
+			ED_SaveString(num);
+		}
 	}
 //johnfitz -- save entity alpha manually when progs.dat doesn't know about alpha
-	if(qcvm->extfields.alpha<0 && ed->alpha != ENTALPHA_DEFAULT)
-		fprintf(f, "\"alpha\" \"%f\"\n", ENTALPHA_TOSAVE(ed->alpha));
-	fprintf(f, "}\n");
+	if(qcvm->extfields.alpha<0 && ed->alpha != ENTALPHA_DEFAULT){
+		snprintf(num, sizeof(num), "\"alpha\" \"%f\"\n",
+						ENTALPHA_TOSAVE(ed->alpha));
+		ED_SaveString(num);
+	}
+	ED_SaveText("}\n", 2);
+}
+
+static void ED_WriteGlobals()
+{
+	ED_SaveText("{\n", 2);
+	for(s32 i = 0; i < qcvm->progs->numglobaldefs; i++){
+		ddef_t *def = &qcvm->globaldefs[i];
+		s32 type = def->type;
+		if(!(def->type & DEF_SAVEGLOBAL)) continue;
+		type &= ~DEF_SAVEGLOBAL;
+		if(type != ev_string && type != ev_float && type != ev_entity)
+			continue;
+		ED_SaveText("\"", 1);
+		ED_SaveString(PR_GetString(def->s_name));
+		ED_SaveText("\" ", 2);
+		ED_WriteValue(type, (eval_t *)&qcvm->globals[def->ofs]);
+	}
+	ED_SaveText("}\n", 2);
+}
+
+void ED_WriteSave(FILE *f)
+{ // the part of a save that comes from the progs: globals, then entities
+	static ddef_t *fields; // the ones to save, the same for all entities
+	s32 n = 0, max = qcvm->progs->numfielddefs;
+	fields = Z_Realloc(fields, max * sizeof(*fields));
+	for(s32 i = 1; i < max; i++){
+		ddef_t d = qcvm->fielddefs[i];
+		const c8 *name = PR_GetString(d.s_name);
+		size_t j = strlen(name);
+		d.type &= ~DEF_SAVEGLOBAL;
+		if(d.type >= NUM_TYPE_SIZES || (j > 1 && name[j - 2] == '_'))
+			continue; // skip _x, _y, _z vars
+		fields[n++] = d;
+	}
+	saveout.f = f;
+	saveout.n = 0; // an error may have ended the save before this one
+	ED_WriteGlobals();
+	for(s32 i = 0; i < qcvm->num_edicts; i++)
+		ED_Write(EDICT_NUM(i), fields, fields + n);
+	ED_SaveFlush();
 }
 
 void ED_PrintNum(s32 ent){ ED_Print(EDICT_NUM(ent)); }
@@ -751,23 +853,6 @@ static void ED_Count()
 	PR_PushQCVM(&sv.qcvm, &oldqcvm);
 	ED_CountVM();
 	PR_PopQCVM(oldqcvm);
-}
-
-void ED_WriteGlobals(FILE *f)
-{
-	fprintf(f, "{\n");
-	for(s32 i = 0; i < qcvm->progs->numglobaldefs; i++){
-		ddef_t *def = &qcvm->globaldefs[i];
-		s32 type = def->type;
-		if(!(def->type & DEF_SAVEGLOBAL)) continue;
-		type &= ~DEF_SAVEGLOBAL;
-		if(type != ev_string && type != ev_float && type != ev_entity)
-			continue;
-		const c8 *name = PR_GetString(def->s_name);
-		fprintf(f, "\"%s\" ", name);
-		ED_WriteValue(f, type, (eval_t *)&qcvm->globals[def->ofs]);
-	}
-	fprintf(f, "}\n");
 }
 
 static ddef_t *ED_FindSaveGlobal(const c8 *name)
