@@ -405,8 +405,11 @@ void SV_ClipToLinks( areanode_t *node, moveclip_t *clip )
 		trace_t trace = (s32)touch->v.flags & FL_MONSTER ?
        SV_ClipMoveToEntity(touch,clip->start,clip->mins2,clip->maxs2,clip->end):
        SV_ClipMoveToEntity(touch,clip->start,clip->mins,clip->maxs,clip->end);
-		// a grenade that starts in a monster must hit it, not the floor
+		// a grenade that starts in a monster must hit it, not the
+		// floor. A monster just spawned in another isn't one: it may
+		// have no flags yet, but it's solid as only bodies are
 		if(trace.startsolid && touch->v.solid != SOLID_BSP &&
+				clip->passedict->v.solid != SOLID_SLIDEBOX &&
 				!((s32)clip->passedict->v.flags &
 				(FL_CLIENT | FL_MONSTER))) clip->keep = 0;
 		if(clip->keep){

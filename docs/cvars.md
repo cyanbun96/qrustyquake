@@ -407,7 +407,7 @@ Changing `sv_gravity`, `sv_friction` or `sv_maxspeed` while a server is running 
 | `sv_altnoclip` | `1` | yes |  | QuakeSpasm | FitzQuake's `noclip`: flies exactly where you look, up to `sv_maxspeed`, and swim up and down go straight up and down. 0 is the original. |
 | `sv_freezenonclients` | `0` | no |  | QuakeSpasm | Freezes everything but the players, for debugging. |
 | `sv_gameplayfix_elevators` | `2` | yes |  | Ironwail | Nudges entities that a lift is blocked by while they stand on it: 0 never, 1 players only, 2 all. |
-| `sv_gameplayfix_fallthrough` | `1` | yes |  | Qrusty | Entities that overlap a door, a train or a monster still stop at floors and walls. 0 keeps the original, where items crushed by a door can fall out of the level. |
+| `sv_gameplayfix_fallthrough` | `1` | yes |  | Qrusty | Entities that overlap a door, a train or a monster still stop at floors and walls. 0 keeps the original, where items crushed by a door can fall out of the level and monsters that spawn inside each other can fly through walls. |
 | `sv_gameplayfix_random` | `1` | yes |  | Ironwail | QuakeC `random()` never returns exactly 0 or 1. 0 keeps the original, where it can. |
 | `max_edicts` | `16384` | no |  | QuakeSpasm | Entity limit, 256 to 32000, applied at the next map. QuakeSpasm's default is 8192. |
 | `host_framerate` | `0` | no |  | Quake | Fixed time step per frame, for recording and debugging. |
