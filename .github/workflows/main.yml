@@ -6,6 +6,11 @@ on:
     paths-ignore: ['docs/**', 'screenshots/**', '**.md']
   pull_request:
     paths-ignore: ['docs/**', 'screenshots/**', '**.md']
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Put the web version on qrustyquake.pages.dev
+        type: boolean
 
 jobs:
   windows:
@@ -337,3 +342,44 @@ jobs:
             build/web/qrustyquake.wasm
             build/web/qrustyquake.data
           if-no-files-found: error
+
+  # puts a release's web version on the site, on a push of its tag. Others
+  # only when the workflow is started by hand with "deploy" ticked
+  web-deploy:
+    needs: [web, linux-test]
+    if: >
+      github.repository_owner == 'cyanbun96' &&
+      (startsWith(github.ref, 'refs/tags/v') || inputs.deploy)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download the web version
+        uses: actions/download-artifact@v8
+        with:
+          name: qrustyquake-web
+          path: web
+
+      # only the project's production branch goes to its main address
+      - name: Deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          API: https://api.cloudflare.com/client/v4/accounts
+        run: |
+          BRANCH=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "$API/$CLOUDFLARE_ACCOUNT_ID/pages/projects/qrustyquake" |
+            jq -er .result.production_branch)
+          npx --yes wrangler@4.173.1 pages deploy web \
+            --project-name=qrustyquake --branch="$BRANCH" \
+            --commit-hash="$GITHUB_SHA" --commit-message="$GITHUB_REF_NAME"
+
+      - name: Check the site
+        run: |
+          for try in 1 2 3 4 5 6; do
+            sleep 10
+            curl -fsS --compressed -o live.wasm \
+              https://qrustyquake.pages.dev/qrustyquake.wasm || continue
+            cmp live.wasm web/qrustyquake.wasm && exit
+          done
+          echo "::error::qrustyquake.pages.dev doesn't have this build"
+          exit 1

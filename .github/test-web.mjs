@@ -66,7 +66,7 @@ browser.on("error", e => {
 	process.exit(1);
 });
 browser.on("exit", () => finish("Chrome exited"));
-setTimeout(() => finish("no end of the demo after 3 minutes"), 180000);
+setTimeout(() => finish("no end of the demo after 5 minutes"), 300000);
 
 let log = "";
 const endpoint = await new Promise(found => {
@@ -77,6 +77,7 @@ const endpoint = await new Promise(found => {
 			found(m[1]);
 	});
 });
+console.log("test-web.mjs: Chrome is up"); // both can take a while on CI
 const tabs = await (await fetch(`http://${endpoint}/json/list`)).json();
 const tab = tabs.find(t => t.type == "page");
 const socket = new WebSocket(tab.webSocketDebuggerUrl);
@@ -90,6 +91,8 @@ socket.addEventListener("message", ({ data }) => {
 		const e = params.exceptionDetails;
 		finish(`${e.text} ${e.exception?.description || ""}`);
 	}
+	if (method == "Page.loadEventFired")
+		console.log("test-web.mjs: the page has loaded");
 	if (method != "Runtime.consoleAPICalled")
 		return;
 	const line = params.args.map(a => a.value ?? a.description).join(" ");
@@ -102,6 +105,7 @@ socket.addEventListener("message", ({ data }) => {
 });
 socket.addEventListener("open", () => {
 	send("Runtime.enable");
+	send("Page.enable");
 	send("Page.navigate",
 		{ url: `http://127.0.0.1:${server.address().port}/` });
 });
