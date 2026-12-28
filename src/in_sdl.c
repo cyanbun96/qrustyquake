@@ -362,19 +362,24 @@ void IN_Init()
 
 void IN_Shutdown(){ mouse_avail = 0; }
 
+static s32 IN_Deadzone(s32 v)
+{
+	if(v > 0) return q_max(0, v - jdeadzone.value);
+	return q_min(0, v + jdeadzone.value);
+}
+
+void IN_JoyMove(usercmd_t *cmd)
+{ // Once per command sent: the stick is held like a key, so adding it up every
+  // frame, as mouse motion is in IN_Move, walks faster the higher the fps
+	cmd->sidemove += IN_Deadzone(jaxis_move_x)*0.005*jmovesens.value;
+	cmd->forwardmove -= IN_Deadzone(jaxis_move_y)*0.005*jmovesens.value;
+}
+
 void IN_Move(usercmd_t *cmd)
 {
 	if(!mouse_avail) return;
-	s32 jlook_x = jaxis_look_x;
-	s32 jlook_y = jaxis_look_y;
-	if     (jlook_x > 0 && jlook_x <  jdeadzone.value) jlook_x = 0;
-	else if(jlook_x < 0 && jlook_x > -jdeadzone.value) jlook_x = 0;
-	if     (jlook_y > 0 && jlook_y <  jdeadzone.value) jlook_y = 0;
-	else if(jlook_y < 0 && jlook_y > -jdeadzone.value) jlook_y = 0;
-	if     (jlook_x > 0) jlook_x -= jdeadzone.value;
-	else if(jlook_x < 0) jlook_x += jdeadzone.value;
-	if     (jlook_y > 0) jlook_y -= jdeadzone.value;
-	else if(jlook_y < 0) jlook_y += jdeadzone.value;
+	s32 jlook_x = IN_Deadzone(jaxis_look_x);
+	s32 jlook_y = IN_Deadzone(jaxis_look_y);
 	// curved by how far the stick is pushed, not per axis, so that its
 	// direction and the speed at full push stay as they are
 	f64 push = sqrt((f64)jlook_x*jlook_x + (f64)jlook_y*jlook_y)
@@ -383,26 +388,14 @@ void IN_Move(usercmd_t *cmd)
 		* 0.0005*jlooksens.value*host_frametime*72.0;
 	mouse_x += jlook_x*look;
 	mouse_y += jlook_y*look;
-	s32 jmove_x = jaxis_move_x;
-	s32 jmove_y = jaxis_move_y;
-	if     (jmove_x > 0 && jmove_x <  jdeadzone.value) jmove_x = 0;
-	else if(jmove_x < 0 && jmove_x > -jdeadzone.value) jmove_x = 0;
-	if     (jmove_y > 0 && jmove_y <  jdeadzone.value) jmove_y = 0;
-	else if(jmove_y < 0 && jmove_y > -jdeadzone.value) jmove_y = 0;
-	if     (jmove_x > 0) jmove_x -= jdeadzone.value;
-	else if(jmove_x < 0) jmove_x += jdeadzone.value;
-	if     (jmove_y > 0) jmove_y -= jdeadzone.value;
-	else if(jmove_y < 0) jmove_y += jdeadzone.value;
-	cmd->sidemove += jmove_x*0.005*jmovesens.value;
-	cmd->forwardmove -= jmove_y*0.005*jmovesens.value;
-	if(CL_InCutscene()){ // drop the look, see CL_InCutscene
+	// drop the look in cutscenes, see CL_InCutscene, and where it isn't
+	// used, or it piles up and turns the view all at once afterwards
+	if(CL_InCutscene() || (!(SDLWindowFlags & SDL_WINDOW_FULLSCREEN
+			|| SDL_GetWindowFullscreenMode(window))
+			&& !_windowed_mouse.value) || key_dest != key_game){
 		mouse_x = mouse_y = 0.0;
 		return;
 	}
-	if((!(SDLWindowFlags & SDL_WINDOW_FULLSCREEN
-			|| SDL_GetWindowFullscreenMode(window))
-			&& !_windowed_mouse.value) || key_dest != key_game)
-				return;
 	f32 sens = sensitivity.value;
 	if(cl.zoom) // turn slower by as much as zooming narrowed the view
 		sens *= tan(r_refdef.basefov / 360 * M_PI) /

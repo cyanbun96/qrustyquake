@@ -439,6 +439,7 @@ void CL_SendCmd()
 		return;
 	if(cls.signon == SIGNONS){
 		CL_BaseMove(&cmd); // get basic movement from keyboard
+		IN_JoyMove(&cmd);
 		// allow mice or other external controllers to add to the move
 		cmd.forwardmove += cl.pendingcmd.forwardmove;
 		cmd.sidemove += cl.pendingcmd.sidemove;

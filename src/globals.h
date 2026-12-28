@@ -128,6 +128,7 @@ f32 V_CalcRoll(vec3_t angles, vec3_t velocity);
 EX s32 refresh_palette;
 void IN_Init();                                                       // input.h
 void IN_Shutdown();
+void IN_JoyMove(usercmd_t *cmd);
 void IN_Move(usercmd_t *cmd);
 void Sys_SendKeyEvents();
 void CRC_Init(u16 *crcvalue);                                           // crc.h
