@@ -430,12 +430,27 @@ static bool R_MapAlphaLiquids()
 	return 0;
 }
 
-// Whether an entity of the map has an alpha that shows what's behind it
+// Whether the map has a Quake 64 sky, its front layer mixed over the back
+static bool R_MapBlendedSky()
+{
+	for(s32 i = 0; i < cl.worldmodel->numsurfaces; i++){
+		msurface_t *s = &cl.worldmodel->surfaces[i];
+		if((s->flags & SURF_DRAWSKY) && r_skies[
+			R_SkyIndexForTexture(s->texinfo->texture)].blend)
+			return 1;
+	}
+	return 0;
+}
+
+// Whether an entity of the map has an alpha that shows what's behind it, or
+// the game's code has the field to give it one in play
 static bool R_MapAlphaEntities()
 {
 	c8 key[128], value[4096];
 	const c8 *data = cl.worldmodel->entities;
-	if(!r_entalpha.value || !data || !strstr(data, "alpha\""))
+	if(!r_entalpha.value) return 0;
+	if(sv.active && sv.qcvm.alphafield) return 1;
+	if(!data || !strstr(data, "alpha\""))
 		return 0; // the quick answer for most maps
 	while((data = COM_Parse(data)) && com_token[0] == '{')
 		while(COM_ParseEntityPair(&data, key, value)){
@@ -470,9 +485,11 @@ void R_NewMap()
 	// Mixed translucency builds it the first time something is
 	// translucent, about 0.1 s and more on slow machines, better while
 	// loading. Only when the map is likely to need it: CL_LoadCSProgs
-	// builds it for CSQC, alpha set by QC alone still builds it in play.
-	if(r_alphastyle.value == 0 && (r_particlealpha.value < 1
-			|| R_MapAlphaLiquids() || R_MapAlphaEntities()))
+	// builds it for CSQC. In a demo or on another's server, alpha that
+	// only QC sets still builds it in play.
+	if(R_MapBlendedSky() || (r_alphastyle.value == 0
+			&& (r_particlealpha.value < 1
+			|| R_MapAlphaLiquids() || R_MapAlphaEntities())))
 		R_BuildColorMixLUT(0);
 }
 

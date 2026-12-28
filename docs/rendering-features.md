@@ -259,7 +259,7 @@ Dynamic lights are white, except the 2021 rerelease's blue quad and red pentagra
 - **Liquid textures are 64x64.** Larger and smaller ones are resized to it when the map loads, by nearest texel, and liquids have no mipmaps. GPU ports draw them at their own size.
 - **Things under the water show over it.** Particles and translucent models are drawn after the alpha pass, and the water writes no z, so a particle or a translucent model under translucent water, or behind a window, is drawn over it as if it were in front: the particle unblended, the model blended into the water's color. Opaque models are drawn before the water and show through it right. Ironwail draws in the same order, but its order-independent transparency (`r_oit`, on by default) blends them all right in any order.
 - **Steps of opacity.** Mix has 32 levels, Dither 64.
-- **The mixing table** takes about a tenth of a second to build (109 ms in LAB, 51 ms in RGB with id1's palette). It's built while the map loads when the map has a translucent liquid or entity, so that's only a mid-game hitch when the alpha is turned down during play.
+- **The mixing table** takes about a tenth of a second to build (109 ms in LAB, 51 ms in RGB with id1's palette). It's built while the map loads when the map has a translucent liquid or entity, or the game's QuakeC has an `alpha` field to make one with, so that's only a mid-game hitch when the alpha is turned down during play.
 - **Fog** over translucent liquids, see [Fog](#fog-over-translucent-surfaces).
 
 ## D. Translucent entities
@@ -285,7 +285,7 @@ Sprites are drawn opaque whatever their alpha, as in Ironwail and QuakeSpasm, bu
 - **No z within a model.** Where a translucent model covers itself, as an arm in front of a body does, Mix blends both layers and Dither shows whichever triangle came later. GPU ports without order-independent transparency blend both layers too.
 - **Fog** fogs a translucent model and what shows through it by the depth behind it, see [Fog](#fog-limits-and-costs).
 - **Per pixel** a blend is a load of the pixel under it and a load from the table; the stipple is a compare, and runs about 11% faster with everything on screen translucent (demo1 at 1080p, 254 fps against 225).
-- **The mixing table** can still be built mid-game, about a tenth of a second, when only QuakeC gives something an alpha after the map loaded (the player too, for the weapon), or when `r_alphastyle` is switched to Mix. Once built it lasts until the palette changes.
+- **The mixing table** can still be built mid-game, about a tenth of a second, when `r_alphastyle` is switched to Mix, or in a demo or on another's server, where only the QuakeC there knows that something will get an alpha. Once built it lasts until the palette changes.
 
 ## E. Cutouts
 

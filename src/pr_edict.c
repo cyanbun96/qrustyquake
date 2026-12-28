@@ -1196,6 +1196,7 @@ static void PR_MergeEngineFieldDefs()
 {"modelflags",ev_float,0},//deprecated trash to fill the high 8 bits of effects
 {"colormod", ev_vector, 0}, //lighting tints
 	};
+	qcvm->alphafield = ED_FindFieldOffset("alpha") >= 0;
 	s32 maxofs = qcvm->progs->entityfields;
 	s32 maxdefs = qcvm->progs->numfielddefs;
 	u32 j, a;

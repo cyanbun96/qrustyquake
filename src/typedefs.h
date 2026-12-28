@@ -1091,6 +1091,7 @@ typedef struct qcvm_s
 	struct pr_extfuncs_s extfuncs;
 	struct pr_extglobals_s extglobals;
 	struct pr_extfields_s extfields;
+	bool alphafield; // alpha is the progs' own field, not merged in
 	qcextension_t builtin_ext[MAX_BUILTINS];
 	u32 warned_builtin[2][(MAX_BUILTINS + 31) / 32];
 	u32 checked_ext[(QCEXT_COUNT + 31) / 32];
