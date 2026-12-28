@@ -68,6 +68,7 @@ cvar_t jenterbutton=                                {"jenterbutton", "6", 1,ZR};
 cvar_t jescapebutton=                              {"jescapebutton", "7", 1,ZR};
 cvar_t jlookaxisx=                                    {"jlookaxisx", "3", 1,ZR};
 cvar_t jlookaxisy=                                    {"jlookaxisy", "4", 1,ZR};
+cvar_t jlookexp=                                        {"jlookexp", "2", 1,ZR};
 cvar_t jlooksens=                                      {"jlooksens", "3", 1,ZR};
 cvar_t jmoveaxisx=                                    {"jmoveaxisx", "0", 1,ZR};
 cvar_t jmoveaxisy=                                    {"jmoveaxisy", "1", 1,ZR};

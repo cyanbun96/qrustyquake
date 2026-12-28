@@ -497,6 +497,7 @@ void CL_Init()
 	Cvar_RegisterVariable(&lookstrafe);
 	Cvar_RegisterVariable(&sensitivity);
 	Cvar_RegisterVariable(&jlooksens);
+	Cvar_RegisterVariable(&jlookexp);
 	Cvar_RegisterVariable(&jmovesens);
 	Cvar_RegisterVariable(&jdeadzone);
 	Cvar_RegisterVariable(&jtriggerthresh);

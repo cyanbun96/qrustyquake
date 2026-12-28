@@ -347,6 +347,7 @@ Controllers that SDL recognizes are numbered like an Xbox pad on Linux: buttons 
 | `jdeadzone` | `8` | yes | Gamepad → Deadzone | Qrusty | Stick deadzone, in axis units out of 32767. |
 | `jmovesens` | `3` | yes | Gamepad → Move speed | Qrusty | Movement stick speed, 0.5 to 5 in the menu. |
 | `jlooksens` | `3` | yes | Gamepad → Look speed | Qrusty | Look stick speed, 0.5 to 5 in the menu. |
+| `jlookexp` | `2` | yes | Gamepad → Look precision | Qrusty | Look stick curve, the power its push is raised to, 1 to 3 in the menu: 1 is linear, higher makes small pushes finer. Full push stays as fast. |
 | `jtriggerthresh` | `-30000` | yes | Gamepad → Trigger threshold | Qrusty | Axis value past which a trigger counts as pressed, -32767 to 32767. |
 | `jmoveaxisx` | `0` | yes | Gamepad → Move X axis | Qrusty | Axis for moving sideways, -1 for none. |
 | `jmoveaxisy` | `1` | yes | Gamepad → Move Y axis | Qrusty | Axis for moving forward and back, -1 for none. |

@@ -375,8 +375,14 @@ void IN_Move(usercmd_t *cmd)
 	else if(jlook_x < 0) jlook_x += jdeadzone.value;
 	if     (jlook_y > 0) jlook_y -= jdeadzone.value;
 	else if(jlook_y < 0) jlook_y += jdeadzone.value;
-	mouse_x += jlook_x*0.0005*jlooksens.value*host_frametime*72.0;
-	mouse_y += jlook_y*0.0005*jlooksens.value*host_frametime*72.0;
+	// curved by how far the stick is pushed, not per axis, so that its
+	// direction and the speed at full push stay as they are
+	f64 push = sqrt((f64)jlook_x*jlook_x + (f64)jlook_y*jlook_y)
+		/ q_max(1, 32767 - jdeadzone.value);
+	f64 look = pow(q_min(push, 1), q_max(1, jlookexp.value) - 1)
+		* 0.0005*jlooksens.value*host_frametime*72.0;
+	mouse_x += jlook_x*look;
+	mouse_y += jlook_y*look;
 	s32 jmove_x = jaxis_move_x;
 	s32 jmove_y = jaxis_move_y;
 	if     (jmove_x > 0 && jmove_x <  jdeadzone.value) jmove_x = 0;
