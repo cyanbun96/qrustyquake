@@ -99,7 +99,7 @@ jobs:
           path: AppImage/qrustyquake*-static.tar.gz
           if-no-files-found: error
 
-  # plays the shareware's demo1 on the build above and on a sanitizer build
+  # plays the shareware on the build above and on a sanitizer build
   linux-test:
     needs: linux-appimage
     runs-on: ubuntu-26.04 # the first with a libsdl3-dev
@@ -120,10 +120,10 @@ jobs:
           name: qrustyquake-linux-static
           path: build
 
-      - name: Play demo1
+      - name: Test the game
         run: |
           tar xzf build/qrustyquake*-static.tar.gz -C build
-          .github/play-demo.sh build/qrustyquake
+          .github/test-game.sh build/qrustyquake
 
       # no SDL3_mixer in Ubuntu, so this one has no music
       - name: Build with sanitizers
@@ -135,8 +135,16 @@ jobs:
           CFLAGS=$FLAGS LDFLAGS=$FLAGS make -C src -j$(nproc) \
             BUILD_TYPE=debug DEBUG_FLAGS="-g -O1"
 
-      - name: Play demo1 with sanitizers
-        run: .github/play-demo.sh src/qrustyquake
+      - name: Test the game with sanitizers
+        run: .github/test-game.sh src/qrustyquake
+
+      - name: Upload the saves of a failed test
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-test-saves
+          path: build/shareware/id1/*.sav
+          if-no-files-found: ignore
 
   linux-appimage-aarch64:
     runs-on: ubuntu-24.04-arm
