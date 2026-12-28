@@ -293,3 +293,47 @@ jobs:
           name: qrustyquake-android
           path: android/build/outputs/apk/release/qrustyquake-release.apk
           if-no-files-found: error
+
+  web:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags too, for git describe in the version command
+
+      - name: Get the shareware from the cache
+        uses: actions/cache@v6
+        with:
+          path: build/shareware/id1/pak0.pak
+          key: quake106-pak0
+
+      # the build packs the whole id1 of its directory
+      - name: Prepare the game data
+        run: |
+          .github/get-shareware.sh build/shareware/id1
+          mkdir -p build/web/id1
+          cp build/shareware/id1/pak0.pak emscripten/config.cfg build/web/id1
+
+      - name: Build
+        run: >
+          docker run --rm -v "$PWD:/src" -w /src -u "$(id -u):$(id -g)"
+          emscripten/emsdk:5.0.2 sh -c "
+          emcmake cmake -B build/web -DCMAKE_BUILD_TYPE=Release
+          -DQRUSTYQUAKE_VENDOR_SDL=ON &&
+          cmake --build build/web --parallel $(nproc)"
+
+      - name: Play demo1 in Chrome
+        run: node .github/test-web.mjs build/web
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: qrustyquake-web
+          path: |
+            build/web/index.html
+            build/web/qrustyquake.js
+            build/web/qrustyquake.wasm
+            build/web/qrustyquake.data
+          if-no-files-found: error
