@@ -221,10 +221,10 @@ Build requirements (v1.1.0):
 | Platform | CPU | Tested on | Version | Notes |
 |:--|:--|:--|:-:|:--|
 | **Arch Linux** | x86_64 | Hardware | 1.1.0 | The main platform this port is developed on, so the most likely to work. Built with GCC, Clang and TinyCC |
-| **Linux AppImage** | x86_64 | Hardware, Docker, QEMU | 1.0.3 | Needs glibc 2.17 or newer, SDL3 and SDL3_mixer are built in. Ran on CentOS 7, Debian 13, a PulseAudio-only Debian 12 and Arch with PipeWire |
-| **Linux AppImage** | i686 | Docker, QEMU | 1.0.3 | Needs glibc 2.17 or newer. Ran on CentOS 7 and Debian 8 (both i386) and a PulseAudio-only Debian 12 with i386 libraries |
-| **Linux AppImage** | AArch64 | QEMU (Debian 12) | 1.0.3 | Plays with sound in an emulated VM, too slow there to judge speed. Also starts on CentOS 7 (glibc 2.17). Not tried on real ARM hardware yet |
-| **Linux AppImage** | ARMv7 (armhf) | QEMU (Debian 12) | 1.0.3 | Plays in the same arm64 VM through its 32-bit ARM support, and starts on CentOS 7 armv7. Not tried on real ARM hardware yet |
+| **Linux AppImage** | x86_64 | Hardware, Docker, QEMU | 1.1.0 | Needs glibc 2.17 or newer, SDL3 and SDL3_mixer are built in. Ran on CentOS 7, Debian 13, a PulseAudio-only Debian 12 and Arch with PipeWire |
+| **Linux AppImage** | i686 | Docker, QEMU | 1.1.0 | Needs glibc 2.17 or newer. Ran on CentOS 7 and Debian 8 (both i386) and a PulseAudio-only Debian 12 with i386 libraries |
+| **Linux AppImage** | AArch64 | QEMU (Debian 12) | 1.1.0 | Plays with sound in an emulated VM, too slow there to judge speed. Also starts on CentOS 7 (glibc 2.17). Not tried on real ARM hardware yet |
+| **Linux AppImage** | ARMv7 (armhf) | QEMU (Debian 12) | 1.1.0 | Plays in the same arm64 VM through its 32-bit ARM support, and starts on CentOS 7 armv7. Not tried on real ARM hardware yet |
 | **Ubuntu** | RISC-V | MangoPi MQ Pro | 1.0.3 | `timedemo demo1` at 320x200 with all graphics layers set to 0 gets 19 fps |
 | **DietPi** | ARM11, ARMv6 | Raspberry Pi 1 Model B overclocked to 900MHz | 1.0.3 | Runs in the KMS console, 30-50FPS at 320x240 |
 | **SteamOS** | x86_64 | Steam Deck | 0.8.2 | [`Build_SteamOS.sh`](Build_SteamOS.sh) script by Pup Luka |
@@ -233,11 +233,11 @@ Build requirements (v1.1.0):
 | **HaikuOS** | x86_64 | Hardware | 1.0.2 | Seemingly perfect. SDL3_mixer has no Haiku package, so build it from source |
 | **macOS** | x86_64 | Hardware | 0.6.2 | 14.6.1: CMake build with SDL3 from Homebrew, without SDL3_mixer. 15.7.2: Makefile build with SDL3 from Homebrew, mixer not tested |
 | **Windows** | x86_64 | Hardware, VirtualBox | 1.0.3 | Also runs under Wine, and on Android through Winlator: set "DX Wrapper" to "CNC DDraw" if you get a "No outputs found" error |
-| **Windows XP** | i686 | VirtualBox | 1.0.3 | Ran with 64 MB of RAM. Cross-built with MinGW, see [`cmake/README-winxp.md`](cmake/README-winxp.md) |
-| **DOS** | x86 | FreeDOS (QEMU), DOSBox, Hardware | 1.0.3 | No networking, not planned. Built with DJGPP by [`dos/build-dos.sh`](dos/build-dos.sh). `timedemo` against QUAKE.EXE 1.06: 920 vs 680 fps in FreeDOS, 95 vs 112 in DOSBox. In DOSBox, sound stutters below about 25 fps |
-| **Android APK** | AArch64 | Redmi 9 (LineageOS 20) | 1.0.3 | No built-in touch controls, an external input device is required. Tested with GKME in its "Local (Shizuku)" mode (a virtual on-screen controller). `timedemo demo1` gets 233 fps at 320x240 |
+| **Windows XP** | i686 | VirtualBox | 1.1.0 | Ran with 64 MB of RAM. Cross-built with MinGW, see [`cmake/README-winxp.md`](cmake/README-winxp.md) |
+| **DOS** | x86 | FreeDOS (QEMU), DOSBox, Hardware | 1.1.0 | No networking, not planned. Built with DJGPP by [`dos/build-dos.sh`](dos/build-dos.sh). `timedemo` against QUAKE.EXE 1.06: 920 vs 680 fps in FreeDOS, 95 vs 112 in DOSBox. In DOSBox, sound stutters below about 25 fps |
+| **Android APK** | AArch64 | Redmi 9 (LineageOS 20) | 1.1.0 | No built-in touch controls, an external input device is required. Tested with GKME in its "Local (Shizuku)" mode (a virtual on-screen controller). `timedemo demo1` gets 233 fps at 320x240 |
 | **Android Termux** | AArch64 | Hardware | 1.0.3 | Ran through X11 with touch controls. *Unpleasant*. |
-| **Web (Emscripten)** | WebAssembly | Browsers | 1.0.3 | Originally by Erysdren, CMakeLists updated by Pup Luka (5b68511). Hosted on [qrustyquake.pages.dev](https://qrustyquake.pages.dev/) |
+| **Web (Emscripten)** | WebAssembly | Browsers | 1.1.0 | Originally by Erysdren, CMakeLists updated by Pup Luka (5b68511). Hosted on [qrustyquake.pages.dev](https://qrustyquake.pages.dev/) |
 
 GitHub Actions builds Windows, the Linux AppImages (x86_64, x86, AArch64 and armhf), DOS, the Android APK and the web version on every push that changes more than documentation.
 
