@@ -86,6 +86,7 @@ void CL_Disconnect() // Sends a disconnect message to the server
 		if(sv.active) Host_ShutdownServer(0);
 	}
 	cls.demoplayback = cls.timedemo = 0;
+	cl.intermission = 0;
 	cls.signon = 0;
 	cl.sendprespawn = 0;
 	cls.sellscreen = 0;
@@ -145,15 +146,16 @@ void CL_NextDemo()
 { // Called to play the next demo in the demo loop
 	c8 str[1024];
 	if(cls.demonum == -1) return; // don't play demos
-	SCR_BeginLoadingPlaque();
 	if(!cls.demos[cls.demonum][0] || cls.demonum == MAX_DEMOS){
 		cls.demonum = 0;
 		if(!cls.demos[cls.demonum][0]){
-			Host_Error("No demos listed with startdemos\n");
+			Con_Printf("No demos listed with startdemos\n");
 			cls.demonum = -1;
+			CL_Disconnect();
 			return;
 		}
 	}
+	SCR_BeginLoadingPlaque(); // stops the drawing until the demo's loaded
 	sprintf(str, "playdemo %s\n", cls.demos[cls.demonum]);
 	Cbuf_InsertText(str);
 	cls.demonum++;
