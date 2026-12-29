@@ -130,6 +130,13 @@ Sys_Error("Bad protocol version request %i. Accepted values: %i, %i, %i.",
 	Sys_Printf("Server using protocol %i(%s)\n", sv_protocol, p);
 }
 
+s32 SV_Fit(f32 v, s32 lo, s32 hi)
+{ // a value as the message carries it: clamped, as wrapped it showed
+  // nonsense (-20 shells as 65516, 300 damage as a 44 flash)
+	s32 i = Q_ftoi(v);
+	return CLAMP(lo, i, hi);
+}
+
 static void SV_DatagramCut()
 { // a sound or particle written: the datagram is whole up to here
 	if(sv.num_datagram_cuts < (s32)Q_COUNTOF(sv.datagram_cuts))
@@ -143,12 +150,8 @@ void SV_StartParticle(vec3_t org, vec3_t dir, s32 color, s32 count)
 	MSG_WriteCoord(&sv.datagram, org[0], sv.protocolflags);
 	MSG_WriteCoord(&sv.datagram, org[1], sv.protocolflags);
 	MSG_WriteCoord(&sv.datagram, org[2], sv.protocolflags);
-	for(s32 i = 0; i < 3; i++){
-		s32 v = dir[i]*16;
-		if(v > 127) v = 127;
-		else if(v < -128) v = -128;
-		MSG_WriteChar(&sv.datagram, v);
-	}
+	for(s32 i = 0; i < 3; i++)
+		MSG_WriteChar(&sv.datagram, SV_Fit(dir[i] * 16, -128, 127));
 	// 255 is an explosion's 1024; more than 255 stay this colour, as
 	// many as a byte gives instead of wrapping (QC's 800 for blood was 32)
 	MSG_WriteByte(&sv.datagram, count == 255 ? 255 : CLAMP(0, count, 254));
@@ -205,7 +208,7 @@ void SV_StartSound(edict_t *entity, s32 channel, const c8 *sample, s32 volume,
 	if(field_mask & SND_VOLUME)
 		MSG_WriteByte(&sv.datagram, volume);
 	if(field_mask & SND_ATTENUATION) // 4 * 64 wrapped to 0: everywhere
-		MSG_WriteByte(&sv.datagram, q_min((s32)(attenuation*64), 255));
+		MSG_WriteByte(&sv.datagram, SV_Fit(attenuation * 64, 0, 255));
 	if(field_mask & SND_LARGEENTITY){
 		MSG_WriteShort(&sv.datagram, ent);
 		MSG_WriteByte(&sv.datagram, channel);
@@ -497,13 +500,6 @@ void SV_CleanupEnts()
 	edict_t *ent = NEXT_EDICT(qcvm->edicts);
 	for(s32 e = 1; e < qcvm->num_edicts; e++, ent = NEXT_EDICT(ent))
 		ent->v.effects = (s32)ent->v.effects & ~EF_MUZZLEFLASH;
-}
-
-static s32 SV_Fit(f32 v, s32 lo, s32 hi)
-{ // a value as the message carries it: clamped, as wrapped it showed
-  // nonsense (-20 shells as 65516, 300 damage as a 44 flash)
-	s32 i = Q_ftoi(v);
-	return CLAMP(lo, i, hi);
 }
 
 void SV_WriteClientdataToMessage(edict_t *ent, sizebuf_t *msg)

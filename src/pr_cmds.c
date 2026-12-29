@@ -653,9 +653,8 @@ static void PF_ambientsound()
 		MSG_WriteCoord(sv.signon, pos[i], sv.protocolflags);
 	if(large) MSG_WriteShort(sv.signon, soundnum);
 	else MSG_WriteByte(sv.signon, soundnum);
-	s32 v = Q_ftoi(vol * 255), a = Q_ftoi(attenuation * 64); // a byte:
-	MSG_WriteByte(sv.signon, CLAMP(0, v, 255)); // volume 2 wrapped to 254
-	MSG_WriteByte(sv.signon, CLAMP(0, a, 255));
+	MSG_WriteByte(sv.signon, SV_Fit(vol * 255, 0, 255));
+	MSG_WriteByte(sv.signon, SV_Fit(attenuation * 64, 0, 255));
 }
 
 // Each entity can have eight independant sound sources, like voice,
@@ -1510,8 +1509,8 @@ static void PF_chr2str()
 }
 
 static void PF_cl_HudScale(f32 *pos, f32 *size, f32 *pos_s, f32 *size_s)
-{
-	f32 ax = vid.width * 0.5f; // anchor to bottom center of the screen
+{ // around the bottom center of the screen, or its middle in an intermission
+	f32 ax = vid.width * 0.5f;
 	f32 ay = vid.height * (cl.intermission ? 0.5 : 1);
 	pos_s[0] = ax + (pos[0] - ax) * scr_qchudscale.value;
 	pos_s[1] = ay + (pos[1] - ay) * scr_qchudscale.value;

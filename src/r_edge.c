@@ -685,18 +685,17 @@ static s64 R_Cross(scan_t *sc, s64 u, s32 mark)
 	return sc->xlim;
 }
 
-// surf has just gone in: a new top, or a face that may cross it
+// surf has just gone in: a new top, or under one that it may cross
 static void R_JoinCross(scan_t *sc, const surf_t *surf, s64 x)
 {
-	surf_t *top = sc->sbase[1].next;
-	if(surf == top)
+	const surf_t *top = sc->sbase[1].next;
+	if(surf == top){
 		R_NextCross(sc, x);
-	else if(top->cross && surf->key == top->key &&
-			surf->entity != top->entity){
-		s64 c = R_SurfCross(top, surf, sc->fv, x);
-		if(sc->xlim == XLIM_NONE || c < sc->xc)
-			R_SetCross(sc, c);
+		return;
 	}
+	s64 c = R_SurfCross(top, surf, sc->fv, x);
+	if(sc->xlim == XLIM_NONE || c < sc->xc)
+		R_SetCross(sc, c);
 }
 
 // surf is &sbase[edge->surfs[1]], which the caller has already checked is
@@ -785,10 +784,8 @@ static inline s64 R_LeadingEdgeCross(scan_t *sc, const edge_t *edge,
 		}
 		sc->xmixed = 1;
 	}
-	// a new top, or under one with its key that it may cross
 	const surf_t *top = sc->sbase[1].next;
-	if(surf == top || (top->cross && top->key == surf->key &&
-			top->entity != surf->entity)){
+	if(surf == top || (top->key == surf->key && R_MayCross(top, surf))){
 		R_JoinCross(sc, surf, edge->u >> 20);
 		xlim = sc->xlim;
 	}

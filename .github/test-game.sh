@@ -48,8 +48,8 @@ play() { # name [options]: runs id1/name.cfg, up to its quit
 # the demo stops early or never starts, it comes too, and the frames are short
 {
 	echo "exitstyle 2" # quit without asking
-	echo "cl_startdemos 0" # with no demo loop to go on with after it,
-	echo "startdemos demo1" # which is an error when none is listed
+	echo "cl_startdemos 0" # these two: no demo loop to go on with after it
+	echo "startdemos demo1"
 	echo "timedemo demo1"
 	waits $((FRAMES + 100))
 	echo "quit"

@@ -17,7 +17,7 @@ Console commands and command-line options are not covered here.
 | QuakeSpasm | QuakeSpasm, including what it took from FitzQuake; Ironwail has these too | 36 |
 | QSS, Ironwail | QuakeSpasm-Spiked and Ironwail | 2 |
 | Ironwail | Ironwail only | 15 |
-| Qrusty | none of WinQuake, QuakeSpasm 0.97, QuakeSpasm-Spiked, Ironwail 0.8.3 and Mark V | 94 |
+| Qrusty | none of WinQuake, QuakeSpasm 0.97, QuakeSpasm-Spiked, Ironwail 0.8.3 and Mark V | 97 |
 
 Where a cvar from another port works differently or has another default, its description says so.
 

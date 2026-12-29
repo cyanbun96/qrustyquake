@@ -647,6 +647,7 @@ void CL_SignonReply();
 EX server_static_t svs;                                              // server.h
 EX server_t sv;
 void SV_Init();
+s32 SV_Fit(f32 v, s32 lo, s32 hi);
 void SV_StartParticle(vec3_t org, vec3_t dir, s32 color, s32 count);
 void SV_StartSound(edict_t *entity, s32 channel, const c8 *sample, s32 volume,
 		f32 attenuation);

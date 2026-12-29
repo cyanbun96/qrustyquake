@@ -844,7 +844,7 @@ static void R_DrawTranslucentModels()
 	r_numtransmodels = 0;
 	cur_ent_alpha = 1;
 }
- 
+
 static void R_DrawEntitiesOnList()
 {
 	r_numtransmodels = 0;
@@ -1129,8 +1129,8 @@ static bool R_CrossRows(const f32 *box, s32 *top, s32 *bottom)
 	f32 x0 = vr->x, y0 = vr->y;
 	f32 x1 = vr->x + vr->width - 1, y1 = vr->y + vr->height - 1;
 	if(behind){
-		*top = vr->y;
-		*bottom = vr->y + vr->height - 1;
+		*top = y0;
+		*bottom = y1;
 		return 1;
 	}
 	if(u0 > x1 + 1 || u1 < x0 - 1 || v0 > y1 + 1 || v1 < y0 - 1)

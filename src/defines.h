@@ -546,7 +546,8 @@ Cmd_AddCommand2(cmdname,func,src_server) //command came from a server
 #define PLANE_X 0 // 0-2 are axial planes
 #define PLANE_Y 1
 #define PLANE_Z 2
-#define PLANE_ANYZ 5 // 3-5 are non-axial planes snapped to the nearest
+#define PLANE_ANYX 3 // 3-5 are non-axial planes snapped to the nearest
+#define PLANE_ANYZ 5
 #define CONTENTS_EMPTY -1
 #define CONTENTS_SOLID -2
 #define CONTENTS_WATER -3

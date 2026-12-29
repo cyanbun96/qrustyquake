@@ -146,7 +146,7 @@ void CL_NextDemo()
 { // Called to play the next demo in the demo loop
 	c8 str[1024];
 	if(cls.demonum == -1) return; // don't play demos
-	if(!cls.demos[cls.demonum][0] || cls.demonum == MAX_DEMOS){
+	if(cls.demonum == MAX_DEMOS || !cls.demos[cls.demonum][0]){
 		cls.demonum = 0;
 		if(!cls.demos[cls.demonum][0]){
 			Con_Printf("No demos listed with startdemos\n");

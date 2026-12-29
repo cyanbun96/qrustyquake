@@ -337,7 +337,7 @@ Per pixel, the costs on top of WinQuake's texel fetch are: a dithered texture's 
 - **One light color per model.** A model's tint is the light color at its origin, so a model half in red light and half in blue is one color.
 - **Colors the palette can't reach stay wrong**, under every method tried: fog of pure red or saturated purple, and sky blues. Flat out-of-gamut blue in a skybox keeps a light and dark column pair at face edges, right on average.
 - **Translucent particles in front of a translucent surface** fog the background twice: the particle writes z and the post pass fogs again.
-- **The mixing table can still be built mid-game**, about a tenth of a second, when only QuakeC sets an alpha after the map loads, or when `r_alphastyle` is switched to Mix.
+- **The mixing table can still be built mid-game**, about a tenth of a second, when `r_alphastyle` is switched to Mix, or in a demo or on another's server, where only the QuakeC there knows that something will get an alpha.
 - **Fog color fades rebuild `fog_pair` every frame** the rounded color changes, about 1 ms; it isn't spread over frames.
 - **Mip rebuilding uses the game palette**, not a map's own palette.
 - **CSQC translucency on the UI layer mixes with the world palette's table**, so with a custom `uipal` the mixed colors are picked for the wrong palette.

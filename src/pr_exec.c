@@ -51,12 +51,14 @@ Q_SIL s32 PR_FloatBits(f32 f)
 // Where field fld of the entity at byte offset ent lives. QC can pass any
 // number as an entity (honey's ghost uses 666: inside the world edict, 2
 // bytes off alignment), and engines read and write there all the same, so
-// fields go through types that allow any alignment (MSVC's plain ones do)
+// fields go through types that allow any alignment (MSVC's plain ones do). The
+// opcodes that move an integer move floats too, and a compiler may assume that
+// no s32 is one, so they go through eval_t
 #if defined(_MSC_VER)
-typedef s32 pr_int_t;
+typedef eval_t pr_eval_t;
 typedef f32 pr_float_t;
 #else
-typedef s32 __attribute__((aligned(1))) pr_int_t;
+typedef eval_t __attribute__((aligned(1))) pr_eval_t;
 typedef f32 __attribute__((aligned(1))) pr_float_t;
 #endif
 Q_SIL u8 *PR_FieldAddr(s32 ent, s32 fld)
@@ -387,7 +389,7 @@ void PR_ExecuteProgram(func_t fnum)
 		case OP_STOREP_FLD: // integers
 		case OP_STOREP_S:
 		case OP_STOREP_FNC: // pointers
-			*(pr_int_t *)((u8 *)qcvm->edicts + OPB->_int) =
+			((pr_eval_t *)((u8 *)qcvm->edicts + OPB->_int))->_int =
 				OPA->_int;
 			break;
 		case OP_STOREP_V:
@@ -409,8 +411,8 @@ void PR_ExecuteProgram(func_t fnum)
 		case OP_LOAD_ENT:
 		case OP_LOAD_S:
 		case OP_LOAD_FNC:
-			OPC->_int = *(pr_int_t *)PR_FieldAddr(OPA->edict,
-					OPB->_int);
+			OPC->_int = ((pr_eval_t *)PR_FieldAddr(OPA->edict,
+					OPB->_int))->_int;
 			break;
 		case OP_LOAD_V:
 			pf = (pr_float_t *)PR_FieldAddr(OPA->edict, OPB->_int);

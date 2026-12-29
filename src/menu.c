@@ -1394,12 +1394,14 @@ void M_Keys_Key(s32 k)
 	}
 }
 
-static cvar_t *const gamepad_numbers[] = { // six axes, then buttons
+static cvar_t *const gamepad_numbers[] = { // the axes, then the buttons
 	&jmoveaxisx, &jmoveaxisy, &jlookaxisx, &jlookaxisy, &jtrigaxis1,
 	&jtrigaxis2, &jenterbutton, &jescapebutton, &jmenubackbutton,
 	&jmenuenterbutton, &jturnbutton };
-#define GAMEPAD_NUMBERS (s32)Q_COUNTOF(gamepad_numbers)
-#define GAMEPAD_LAST (7 + GAMEPAD_NUMBERS) // after the device and 7 sliders
+#define GAMEPAD_NUMBERS ((s32)Q_COUNTOF(gamepad_numbers))
+#define GAMEPAD_AXES 6
+#define GAMEPAD_FIRST 8 // their first line, after the device and 7 sliders
+#define GAMEPAD_LAST (GAMEPAD_FIRST + GAMEPAD_NUMBERS - 1)
 
 void M_Menu_Gamepad_f()
 {
@@ -1417,23 +1419,20 @@ void M_Gamepad_Draw()
 	M_Print(xoffs, 32, "Device");
 	s32 count = -1;
 	SDL_JoystickID *joys = SDL_GetJoysticks(&count);
-	if(count <= 0){
+	if(count <= 0 || joysticknum.value <= -1){
+		SDL_free(joys);
 		gamepad_cursor = 0;
 		M_DrawCursor(80, 32);
-		M_Print(xoffs + 72, 32, "None");
+		M_Print(xoffs + 72, 32, count <= 0 ? "None" : "Disabled");
 		return;
-	}else if(joysticknum.value <= -1){
-		gamepad_cursor = 0;
-		M_DrawCursor(80, 32);
-		M_Print(xoffs + 72, 32, "Disabled");
-		return;
-	}else{
-		if(joysticknum.value > count - 1 || joysticknum.value < -1)
-			joysticknum.value = 0;
-		SDL_strlcpy(temp, SDL_GetJoystickNameForID(
-					joys[(s32)joysticknum.value]), 28);
-		M_Print(xoffs + 72, 32, temp);
 	}
+	if(joysticknum.value > count - 1)
+		joysticknum.value = 0;
+	SDL_JoystickID id = joys[(s32)joysticknum.value];
+	const c8 *name = SDL_GetJoystickNameForID(id);
+	SDL_strlcpy(temp, name ? name : "Unknown", sizeof(temp));
+	SDL_free(joys);
+	M_Print(xoffs + 72, 32, temp);
 	M_Print(xoffs, 48,  "         Deadzone");
 	M_Print(xoffs, 56,  "       Move speed");
 	M_Print(xoffs, 64,  "       Look speed");
@@ -3116,10 +3115,11 @@ static void M_Gamepad_Step(s32 dir)
 			CLAMP(1, jlookexp.value + dir*0.25, 3)); break;
 	case 6: M_CLAMP(jaimslow, dir*0.05, 1); break;
 	case 7: M_CLAMP(jaimpull, dir*0.05, 1); break;
-	default:
-		M_Gamepad_Number(gamepad_numbers[gamepad_cursor - 8], dir,
-			gamepad_cursor < 14 ? axis : buts);
-	}
+	default:{
+		s32 i = gamepad_cursor - GAMEPAD_FIRST;
+		M_Gamepad_Number(gamepad_numbers[i], dir,
+			i < GAMEPAD_AXES ? axis : buts);
+	}}
 }
 
 void M_Gamepad_Key(s32 k)

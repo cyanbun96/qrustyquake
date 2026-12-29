@@ -1072,6 +1072,13 @@ static void Mod_FindLightPeaks(msurface_t *s, s32 len)
 	}
 }
 
+static f32 *Mod_SurfVertex(model_t *mod, msurface_t *s, s32 i)
+{
+	s32 e = mod->surfedges[s->firstedge + i];
+	return mod->vertexes[mod->edges[e > 0 ? e : -e].v[e > 0 ? 0 : 1]]
+		.position;
+}
+
 // A face whose plane has no normal (AD's maps/xgb/xgb_fm2.bsp and xgb_wp1.bsp
 // gibs have one each, with the right dist and type) gets 1/z 0 everywhere and
 // was drawn as a dark sliver behind everything. Its plane is rebuilt from its
@@ -1081,17 +1088,13 @@ static void Mod_FixFacePlane(msurface_t *s)
 {
 	if(VectorLength(s->plane->normal) > 0.5f) return; // NaN gets rebuilt
 	vec3_t n = {0, 0, 0};
-	const f32 *v[2];
+	const f32 *a = NULL, *b = NULL;
 	for(s32 i = 0; i < s->numedges; i++){
-		for(s32 k = 0; k < 2; k++){
-			s32 e = loadmodel->surfedges[s->firstedge
-				+ (i + k) % s->numedges];
-			v[k] = loadmodel->vertexes[e >= 0 ? loadmodel->edges[e]
-				.v[0] : loadmodel->edges[-e].v[1]].position;
-		}
-		n[0] += (v[0][1] - v[1][1]) * (v[0][2] + v[1][2]);
-		n[1] += (v[0][2] - v[1][2]) * (v[0][0] + v[1][0]);
-		n[2] += (v[0][0] - v[1][0]) * (v[0][1] + v[1][1]);
+		a = Mod_SurfVertex(loadmodel, s, i);
+		b = Mod_SurfVertex(loadmodel, s, (i + 1) % s->numedges);
+		n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+		n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+		n[2] += (a[0] - b[0]) * (a[1] + b[1]);
 	}
 	f32 len = VectorLength(n);
 	if(!(len > 0)) return; // no area, nothing to draw either
@@ -1104,10 +1107,10 @@ static void Mod_FixFacePlane(msurface_t *s)
 		if(p->normal[j] < 0) p->signbits |= 1 << j;
 		if(fabsf(p->normal[j]) > fabsf(p->normal[big])) big = j;
 	}
-	p->type = PLANE_ANYZ - 2 + big;
+	p->type = PLANE_ANYX + big;
 	for(s32 j = 0; j < 3; j++) // axial: the fast paths read p[type]
 		if(p->normal[j] == 1) p->type = PLANE_X + j;
-	p->dist = DotProduct(p->normal, v[1]);
+	p->dist = DotProduct(p->normal, b);
 	s->plane = p;
 	Con_DPrintf("Mod_LoadFaces: rebuilt a face's plane in %s\n",
 			loadmodel->name);
@@ -1448,6 +1451,24 @@ static void Mod_SetParent(mnode_t *node, mnode_t *parent)
 	Mod_SetParent(node->children[1], node);
 }
 
+static void Mod_GrowBox(f32 *box, const f32 *mins, const f32 *maxs)
+{ // box is its mins, then its maxs
+	for(s32 k = 0; k < 3; k++){
+		if(mins[k] < box[k]) box[k] = mins[k];
+		if(maxs[k] > box[3 + k]) box[3 + k] = maxs[k];
+	}
+}
+
+static void Mod_GrowBoxFaces(f32 *box, model_t *mod, mnode_t *node)
+{ // by the faces on node itself
+	msurface_t *s = &mod->surfaces[node->firstsurface];
+	for(u32 i = 0; i < node->numsurfaces; i++, s++)
+		for(s32 j = 0; j < s->numedges; j++){
+			f32 *v = Mod_SurfVertex(mod, s, j);
+			Mod_GrowBox(box, v, v);
+		}
+}
+
 // Sets the facebounds of node and of the nodes below it. Fails if a face on
 // them isn't one of the model's own or is on more than one node.
 static bool Mod_FaceTreeBounds(model_t *mod, mnode_t *node, u8 *seen)
@@ -1462,20 +1483,8 @@ static bool Mod_FaceTreeBounds(model_t *mod, mnode_t *node, u8 *seen)
 		if(f < 0 || f >= mod->nummodelsurfaces || seen[f])
 			return false;
 		seen[f] = 1;
-		msurface_t *surf = &mod->surfaces[node->firstsurface + i];
-		for(s32 j = 0; j < surf->numedges; j++){
-			s32 e = mod->surfedges[surf->firstedge + j];
-			medge_t *edge = &mod->edges[e > 0 ? e : -e];
-			s32 vi = edge->v[e > 0 ? 0 : 1];
-			f32 *v = mod->vertexes[vi].position;
-			for(s32 k = 0; k < 3; k++){
-				if(v[k] < fb[k])
-					fb[k] = v[k];
-				if(v[k] > fb[3 + k])
-					fb[3 + k] = v[k];
-			}
-		}
 	}
+	Mod_GrowBoxFaces(fb, mod, node);
 	for(s32 c = 0; c < 2; c++){
 		mnode_t *child = node->children[c];
 		if(child->contents < 0)
@@ -1483,12 +1492,7 @@ static bool Mod_FaceTreeBounds(model_t *mod, mnode_t *node, u8 *seen)
 		if(!Mod_FaceTreeBounds(mod, child, seen))
 			return false;
 		f32 *cb = mod->facebounds[child - mod->nodes];
-		for(s32 k = 0; k < 3; k++){
-			if(cb[k] < fb[k])
-				fb[k] = cb[k];
-			if(cb[3+k] > fb[3+k])
-				fb[3+k] = cb[3+k];
-		}
+		Mod_GrowBox(fb, cb, cb + 3);
 	}
 	return true;
 }
@@ -1523,6 +1527,12 @@ static mnode_t *Mod_LeafChild(s32 p)
 	return (mnode_t *)loadmodel->leafs; // map it to the solid leaf
 }
 
+static u32 Mod_NodeFaces(u32 first, u32 n)
+{ // the walks trust them, so what's past the last face goes
+	u32 max = loadmodel->numsurfaces;
+	return first < max ? q_min(n, max - first) : 0;
+}
+
 // p is the child as stored, LEAF makes it a leaf number if it isn't a node
 // note that S uses 65535 intentionally, -1 is leaf 0
 #define MOD_LOADNODES(NAME, DTYPE, LIMITED, CHILD, ISNODE, LEAF) \
@@ -1547,7 +1557,8 @@ static void NAME(lump_t *l) \
 		} \
 		out->plane = loadmodel->planes + in->planenum; \
 		out->firstsurface = in->firstface; \
-		out->numsurfaces = in->numfaces; \
+		out->numsurfaces = Mod_NodeFaces(in->firstface, \
+				in->numfaces); \
 		for(s32 j = 0; j < 2; j++){ \
 			s32 p = CHILD; \
 			out->children[j] = ISNODE ? loadmodel->nodes + p \
@@ -1959,13 +1970,6 @@ static void Mod_LoadLeafsExternal(FILE *f)
 	Mod_ProcessLeafs_S((dleaf_t *)in, filelen);
 }
 
-static f32 *Mod_SurfVertex(model_t *mod, msurface_t *s, s32 i)
-{
-	s32 e = mod->surfedges[s->firstedge + i];
-	return mod->vertexes[mod->edges[e > 0 ? e : -e].v[e > 0 ? 0 : 1]]
-		.position;
-}
-
 // The compilers round node boxes toward zero (id's qbsp stores shorts), so a
 // face can stick out of its node's box by up to a unit. The world walk drops
 // a view plane for a node wholly inside it, and a face that crosses the plane
@@ -1976,28 +1980,13 @@ static f32 *Mod_SurfVertex(model_t *mod, msurface_t *s, s32 i)
 // their faces.
 static void Mod_GrowNodeBoxes(model_t *mod, mnode_t *node)
 {
-	f32 *b = node->minmaxs;
-	for(u32 i = 0; i < node->numsurfaces; i++){
-		if(node->firstsurface + i >= (u32)mod->numsurfaces)
-			break;
-		msurface_t *s = &mod->surfaces[node->firstsurface + i];
-		for(s32 j = 0; j < s->numedges; j++){
-			f32 *v = Mod_SurfVertex(mod, s, j);
-			for(s32 k = 0; k < 3; k++){
-				b[k] = q_min(b[k], v[k]);
-				b[3 + k] = q_max(b[3 + k], v[k]);
-			}
-		}
-	}
+	Mod_GrowBoxFaces(node->minmaxs, mod, node);
 	for(s32 c = 0; c < 2; c++){
 		mnode_t *child = node->children[c];
 		if(child->contents < 0)
 			continue;
 		Mod_GrowNodeBoxes(mod, child);
-		for(s32 k = 0; k < 3; k++){
-			b[k] = q_min(b[k], child->minmaxs[k]);
-			b[3 + k] = q_max(b[3 + k], child->minmaxs[3 + k]);
-		}
+		Mod_GrowBox(node->minmaxs, child->minmaxs, child->minmaxs + 3);
 	}
 }
 
@@ -2137,8 +2126,6 @@ static void Mod_RelistNode(model_t *mod, mnode_t *node, relist_t *r)
 		return;
 	for(u32 i = 0; i < node->numsurfaces; i++){
 		s32 f = node->firstsurface + i;
-		if(f < 0 || f >= mod->numsurfaces)
-			continue;
 		msurface_t *s = &mod->surfaces[f];
 		mnode_t *front = node->children[
 			(s->flags & SURF_PLANEBACK) != 0];

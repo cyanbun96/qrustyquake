@@ -223,7 +223,7 @@ void Cmd_Alias_f() // johnfitz -- rewritten
 		// copy the rest of the command line
 		cmd[0] = 0; // start out with a null string
 		s32 c = Cmd_Argc();
-		for(s32 i = 2; i < c; i++){
+		for(i = 2; i < c; i++){
 			SDL_strlcat(cmd, Cmd_Argv(i), sizeof(cmd));
 			if(i != c - 1) SDL_strlcat(cmd, " ", sizeof(cmd));
 		}
@@ -232,7 +232,7 @@ void Cmd_Alias_f() // johnfitz -- rewritten
 			cmd[0] = '\n'; // nullify the string
 			cmd[1] = 0;
 		}
-		for(s32 i = 0; i < 2; i++) // id's zoom reset fov, sensitivity
+		for(i = 0; i < 2; i++) // id's zoom reset fov, sensitivity
 			if(!strcmp(a->name, id_zoom[i][0])
 					&& !strcmp(cmd, id_zoom[i][1]))
 				strcpy(cmd, "togglezoom\n");

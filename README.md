@@ -68,7 +68,7 @@ All of these are drawn by the software renderer inside the 256-color palette, wi
 - Menus, HUD, console and text are drawn on separate layers ("Layers"). Centerprints stay in the standard palette, untouched by screen flashes, gamma and the Palette menu, so a mod's text stays readable when it darkens the screen, as Arcane Dimensions' books do
 - `r_showtris 1` or `2` for a wireframe view
 
-A more technical deep dive into how these features are implemented is available in these docs: [Moder effects in software](https://github.com/cyanbun96/qrustyquake/wiki/Modern-effects-in-software) [Color in 256 colors](https://github.com/cyanbun96/qrustyquake/wiki/Color-in-256-colors)
+A more technical deep dive into how these features are implemented is available in these docs: [Modern effects in software](https://github.com/cyanbun96/qrustyquake/wiki/Modern-effects-in-software) [Color in 256 colors](https://github.com/cyanbun96/qrustyquake/wiki/Color-in-256-colors)
 
 ## Smooth motion
 
