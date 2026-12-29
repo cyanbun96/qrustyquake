@@ -163,8 +163,8 @@ f32 CL_AimAssist(const vec3_t want, f32 look, f32 move, bool fire, f32 zoom)
 	if(!target) return 1;
 	f32 stay = 1 - q_max(0, aim.away) * firm * (on ? 1 - grip : 1);
 	// none at the edge of the cone, so that it doesn't start with a jerk
-	f32 edge = aim.off / cone, far = aim.dist / AIM_REACH;
-	f32 rate = pull * 40 * held * stay * (1 - edge*edge) * (1 - far*far);
+	f32 edge = aim.off / cone, dist = aim.dist / AIM_REACH;
+	f32 rate = pull * 40 * held * stay * (1 - edge*edge) * (1 - dist*dist);
 	f32 step = 1 - exp(-rate * host_frametime);
 	step = q_min(step, AIM_TURN * host_frametime / q_max(aim.off, 0.01f));
 	cl.viewangles[YAW] += aim.err[YAW] * step;
