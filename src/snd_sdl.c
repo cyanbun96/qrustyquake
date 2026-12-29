@@ -38,9 +38,41 @@ static void SDLCALL paint_audio(SDL_UNUSED void *unused, Uint8 *stream, s32 len)
 		shm->samplepos = 0;
 }
 
+#ifdef SDL_PLATFORM_LINUX
+// On busy CPUs the audio thread wakes up too late for a small buffer, and that
+// crackles, so it asks for real-time priority. Not in test runs, where nobody
+// listens: these use the dummy and disk drivers
+static bool IsDriver(const c8 *name)
+{
+	const c8 *driver = SDL_GetCurrentAudioDriver();
+	return driver && !strcmp(driver, name);
+}
+
+static bool IsTestDriver(){ return IsDriver("dummy") || IsDriver("disk"); }
+
+static void SetAudioPriority()
+{
+	static SDL_TLSID done; // per thread: a new default device has its own
+	if(SDL_GetTLS(&done)) return;
+	SDL_SetTLS(&done, &done, 0);
+	const SDL_ThreadPriority high = SDL_THREAD_PRIORITY_TIME_CRITICAL;
+	if(IsTestDriver()) // SDL raises the threads it starts, undo that
+		SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_NORMAL);
+	// PipeWire's thread isn't one of those
+	else if(IsDriver("pipewire") && !SDL_SetCurrentThreadPriority(high)){
+		// no real-time priority to be had, try a high normal one
+		SDL_SetHint(SDL_HINT_THREAD_FORCE_REALTIME_TIME_CRITICAL, "0");
+		SDL_SetCurrentThreadPriority(high);
+	}
+}
+#endif
+
 void SDLCALL paint_audio_new(void *userdata, SDL_AudioStream *stream,
 		s32 additional_amount, SDL_UNUSED s32 total_amount)
 {
+#ifdef SDL_PLATFORM_LINUX
+	SetAudioPriority();
+#endif
 	if(additional_amount > 0){
 		Uint8 *data = SDL_stack_alloc(Uint8, additional_amount);
 		if(data){
@@ -96,6 +128,10 @@ bool SNDDMA_Init(dma_t *dma)
 		Con_Printf("Failed allocating memory for SDL audio\n");
 		return 0;
 	}
+#ifdef SDL_PLATFORM_LINUX
+	if(!IsTestDriver())
+		SDL_SetHint(SDL_HINT_THREAD_FORCE_REALTIME_TIME_CRITICAL, "1");
+#endif
 	audiostream = SDL_OpenAudioDeviceStream(
 		SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&desired, paint_audio_new, 0);
 	SDL_ResumeAudioDevice(SDL_GetAudioStreamDevice(audiostream));
