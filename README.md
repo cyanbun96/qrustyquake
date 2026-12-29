@@ -170,7 +170,7 @@ Memory is allocated as needed, so huge maps like The Immortal Lock load without 
 
 # System requirements
 
-Windows (v1.0.3):
+Windows (v1.1.0):
 
 - Windows XP or higher
 
@@ -178,7 +178,7 @@ Windows (v1.0.3):
 
 - If it can run modern Windows, it can run QrustyQuake
 
-Linux AppImage (v1.0.3):
+Linux AppImage (v1.1.0):
 
 - glibc 2.17 or newer: CentOS/RHEL 7 or anything newer
 
@@ -200,7 +200,7 @@ Linux release AppImage is built with AppImage/build.sh
 
 Use Build_SteamOS.sh for Steam Deck
 
-Build requirements (v1.0.3):
+Build requirements (v1.1.0):
 
 - A C99 compiler. GCC 5 or newer works with the Makefile as is
 
@@ -220,7 +220,7 @@ Build requirements (v1.0.3):
 
 | Platform | CPU | Tested on | Version | Notes |
 |:--|:--|:--|:-:|:--|
-| **Arch Linux** | x86_64 | Hardware | 1.0.3 | The main platform this port is developed on, so the most likely to work. Built with GCC, Clang and TinyCC |
+| **Arch Linux** | x86_64 | Hardware | 1.1.0 | The main platform this port is developed on, so the most likely to work. Built with GCC, Clang and TinyCC |
 | **Linux AppImage** | x86_64 | Hardware, Docker, QEMU | 1.0.3 | Needs glibc 2.17 or newer, SDL3 and SDL3_mixer are built in. Ran on CentOS 7, Debian 13, a PulseAudio-only Debian 12 and Arch with PipeWire |
 | **Linux AppImage** | i686 | Docker, QEMU | 1.0.3 | Needs glibc 2.17 or newer. Ran on CentOS 7 and Debian 8 (both i386) and a PulseAudio-only Debian 12 with i386 libraries |
 | **Linux AppImage** | AArch64 | QEMU (Debian 12) | 1.0.3 | Plays with sound in an emulated VM, too slow there to judge speed. Also starts on CentOS 7 (glibc 2.17). Not tried on real ARM hardware yet |

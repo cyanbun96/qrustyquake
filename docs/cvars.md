@@ -1,6 +1,6 @@
 # Console variables
 
-Every console variable (cvar) in Qrusty Quake v1.0.3, what it does, where the menus set it, and where it comes from.
+Every console variable (cvar) in Qrusty Quake v1.1.0, what it does, where the menus set it, and where it comes from.
 Console commands and command-line options are not covered here.
 
 **Default** is the value on a fresh start. **Saved** cvars are written to config.cfg and kept between sessions.
