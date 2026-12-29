@@ -348,6 +348,8 @@ Controllers that SDL recognizes are numbered like an Xbox pad on Linux: buttons 
 | `jmovesens` | `3` | yes | Gamepad → Move speed | Qrusty | Movement stick speed, 0.5 to 5 in the menu. |
 | `jlooksens` | `3` | yes | Gamepad → Look speed | Qrusty | Look stick speed, 0.5 to 5 in the menu. |
 | `jlookexp` | `2` | yes | Gamepad → Look precision | Qrusty | Look stick curve, the power its push is raised to, 1 to 3 in the menu: 1 is linear, higher makes small pushes finer. Full push stays as fast. |
+| `jaimslow` | `0.25` | yes | Gamepad → Aim slowdown | Qrusty | How much slower the look stick turns when the crosshair is on a monster or close to it, 0 to 1. 0 is off, 0.25 is a fifth of the speed, for good sticks. Higher values start farther from the monster, and 1 is under a tenth of the speed, for cheap sticks and touch screens. Only in games run locally, like `jaimpull`. |
+| `jaimpull` | `0.25` | yes | Gamepad → Aim pull | Qrusty | How strongly the view is pulled to a monster near the crosshair while a stick is held. 0 is off, 0.25 is for good sticks: up to 30 degrees off the crosshair, 10 with only the move stick. At 1, the end of the slider, for touch screens, that's 60 and 30 degrees, and holding fire pulls too with no stick held. It lets go when the look stick is kept pushed away, and never acts on the mouse. |
 | `jtriggerthresh` | `-30000` | yes | Gamepad → Trigger threshold | Qrusty | Axis value past which a trigger counts as pressed, -32767 to 32767. |
 | `jmoveaxisx` | `0` | yes | Gamepad → Move X axis | Qrusty | Axis for moving sideways, -1 for none. |
 | `jmoveaxisy` | `1` | yes | Gamepad → Move Y axis | Qrusty | Axis for moving forward and back, -1 for none. |

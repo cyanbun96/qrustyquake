@@ -613,7 +613,7 @@ void CL_EstablishConnection(c8 *host);
 void CL_Disconnect();
 void CL_Disconnect_f();
 void CL_NextDemo();
-EX kbutton_t in_mlook, in_strafe;
+EX kbutton_t in_mlook, in_strafe, in_attack;
 void CL_InitInput();
 void CL_SendCmd();
 void CL_SendMove(const usercmd_t *cmd);
@@ -672,6 +672,8 @@ bool SV_RecursiveHullCheck(hull_t *hull, s32 num, f32 p1f, f32 p2f, vec3_t p1,
 		vec3_t p2, trace_t *trace);
 void Chase_Init();
 void Chase_Update();
+f32 CL_AimAssist(const vec3_t want, f32 look, f32 move, bool fire, // cl_aim.c
+		f32 zoom);
 void CL_AdjustAngles();                                            // cl_input.c
 bool CL_InCutscene();
 void IN_MLookDown();

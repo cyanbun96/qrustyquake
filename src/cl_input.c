@@ -7,7 +7,7 @@
 static s32 in_impulse;
 static kbutton_t in_left, in_right, in_forward, in_back, in_klook;
 static kbutton_t in_lookup, in_lookdown, in_moveleft, in_moveright;
-static kbutton_t in_speed, in_use, in_jump, in_attack;
+static kbutton_t in_speed, in_use, in_jump;
 static kbutton_t in_up, in_down;
 
 //Continuous button event tracking is complicated by the fact that two different
@@ -116,7 +116,9 @@ void CL_AdjustAngles()
 			* CL_KeyState(&in_right);
 		cl.viewangles[YAW] += speed*cl_yawspeed.value
 			* CL_KeyState(&in_left);
-		cl.viewangles[YAW] = anglemod(cl.viewangles[YAW]);
+		// not by anglemod: it rounds down to 1/65536 of a turn, which
+		// every frame drags slow turns to the right
+		cl.viewangles[YAW] -= floor(cl.viewangles[YAW] / 360) * 360;
 	}
 	if(in_klook.state & 1){
 		V_StopPitchDrift();

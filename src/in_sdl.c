@@ -375,19 +375,15 @@ void IN_JoyMove(usercmd_t *cmd)
 	cmd->forwardmove -= IN_Deadzone(jaxis_move_y)*0.005*jmovesens.value;
 }
 
+static f64 IN_Push(s32 x, s32 y)
+{ // how far a stick is pushed past the deadzone, 0 to 1
+	return q_min(1, sqrt((f64)x*x + (f64)y*y)
+		/ q_max(1, 32767 - jdeadzone.value));
+}
+
 void IN_Move(usercmd_t *cmd)
 {
 	if(!mouse_avail) return;
-	s32 jlook_x = IN_Deadzone(jaxis_look_x);
-	s32 jlook_y = IN_Deadzone(jaxis_look_y);
-	// curved by how far the stick is pushed, not per axis, so that its
-	// direction and the speed at full push stay as they are
-	f64 push = sqrt((f64)jlook_x*jlook_x + (f64)jlook_y*jlook_y)
-		/ q_max(1, 32767 - jdeadzone.value);
-	f64 look = pow(q_min(push, 1), q_max(1, jlookexp.value) - 1)
-		* 0.0005*jlooksens.value*host_frametime*72.0;
-	mouse_x += jlook_x*look;
-	mouse_y += jlook_y*look;
 	// drop the look in cutscenes, see CL_InCutscene, and where it isn't
 	// used, or it piles up and turns the view all at once afterwards
 	if(CL_InCutscene() || (!(SDLWindowFlags & SDL_WINDOW_FULLSCREEN
@@ -396,10 +392,31 @@ void IN_Move(usercmd_t *cmd)
 		mouse_x = mouse_y = 0.0;
 		return;
 	}
-	f32 sens = sensitivity.value;
-	if(cl.zoom) // turn slower by as much as zooming narrowed the view
-		sens *= tan(r_refdef.basefov / 360 * M_PI) /
+	f32 zoom = 1; // how much zooming narrowed the view
+	if(cl.zoom) zoom = tan(r_refdef.basefov / 360 * M_PI) /
 			tan(CLAMP(10, scr_fov.value, 170) / 360 * M_PI);
+	s32 jlook_x = IN_Deadzone(jaxis_look_x);
+	s32 jlook_y = IN_Deadzone(jaxis_look_y);
+	// curved by how far the stick is pushed, not per axis, so that its
+	// direction and the speed at full push stay as they are
+	f64 push = IN_Push(jlook_x, jlook_y);
+	f64 look = pow(push, q_max(1, jlookexp.value) - 1)
+		* 0.0005*jlooksens.value*host_frametime*72.0;
+	if(in_mlook.state & 1 && !(in_strafe.state & 1) && !lookstrafe.value){
+		vec3_t want = {sensitivityyscale.value*m_pitch.value*jlook_y,
+			-m_yaw.value*jlook_x, 0};
+		f64 move = IN_Push(IN_Deadzone(jaxis_move_x),
+				IN_Deadzone(jaxis_move_y));
+		// firing counts when it's likely done on a gamepad too
+		static bool pad;
+		if(q_max(push, move) > 0.1) pad = true;
+		if(mouse_x || mouse_y) pad = false;
+		look *= CL_AimAssist(want, push, move,
+				pad && in_attack.state & 1, zoom);
+	}
+	mouse_x += jlook_x*look;
+	mouse_y += jlook_y*look;
+	f32 sens = sensitivity.value * zoom; // and turn slower by as much
 	mouse_x *= sens;
 	mouse_y *= sens * sensitivityyscale.value;
 	if((in_strafe.state & 1) || (lookstrafe.value && (in_mlook.state & 1)))

@@ -90,7 +90,7 @@ Q_TLS s32 cachewidth, cacheheight;
 u8 *d_viewbuffer;
 s32 *d_pzbuffer;
 u32 d_zwidth;
-kbutton_t in_mlook, in_strafe;                                     // cl_input.c
+kbutton_t in_mlook, in_strafe, in_attack;                         // cl_input.c
 s32 jaxis_move_x = 0;                                                // in_sdl.c
 s32 jaxis_move_y = 0;
 s32 jaxis_look_x = 0;

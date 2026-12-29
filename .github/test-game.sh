@@ -14,8 +14,8 @@ FRAMES=969 # in demo1, whatever the speed
 # save format can change them. If it's meant to, put the new ones here; an
 # older build's saves, from this script, show what is different. They are
 # x86_64 Linux's: rand() and the last bits of floats can differ elsewhere
-SAVE_SHA=6b32fc2fbbf8097608ef6d5e536a1a2166f169d37f39a6e299a737e28495ac7f
-LAST_SHA=3bbd220dd406da93650dd84a094f0202e0586c2a8d12151ce45f9ccf13aae1c3
+SAVE_SHA=8bad9a5bb0caf2f61e410afad2e4ee9c95a6ea71b2729a803ed397740bde5cd8
+LAST_SHA=205230882061d68bd54088de07bd5e242fbdab3275eac4f53354b977843e31b3
 
 die() { echo "test-game.sh: $*" >&2; exit 1; }
 [ -x "${1-}" ] || die "usage: test-game.sh qrustyquake [directory]"

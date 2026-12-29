@@ -105,6 +105,7 @@ Memory is allocated as needed, so huge maps like The Immortal Lock load without 
 - Gamepad support with its own "Gamepad" menu
   - Pick the controller (several can be connected, and they can be plugged in while playing), or turn it off
   - Deadzone, move and look speed, trigger threshold, look precision (finer aim for small pushes of the stick), axes, and buttons for Enter and Escape
+  - Aim assist: the look stick slows down near monsters, and the view is pulled to them ("Aim slowdown" and "Aim pull", 0 turns them off). Never for the mouse, only in games run locally
   - A live display of the sticks and triggers
 - Held keys and D-pad directions repeat in menus
 - "Prev. weapon" in the key bindings menu

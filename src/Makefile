@@ -5,7 +5,7 @@ LDFLAGS := -lm $(shell $(PKGCONFIG) --libs sdl3) $(LDFLAGS)
 SDL3_MIXER_CFLAGS := $(shell $(PKGCONFIG) --cflags sdl3-mixer 2>/dev/null)
 SDL3_MIXER_LIBS := $(shell $(PKGCONFIG) --libs sdl3-mixer 2>/dev/null)
 TARGET = qrustyquake
-SRCS = cdaudio.c chase.c cl_demo.c cl_input.c cl_main.c cl_parse.c \
+SRCS = cdaudio.c chase.c cl_aim.c cl_demo.c cl_input.c cl_main.c cl_parse.c \
 	cl_tent.c cmd.c common.c console.c crc.c \
 	cvar.c d_edge.c \
 	d_part.c d_polyse.c d_scan.c d_sky.c d_sprite.c \
