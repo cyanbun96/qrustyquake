@@ -107,6 +107,28 @@ void CL_WriteDemoMessage()
 // so a demo that ends without a disconnect was read past its end
 static s64 cl_demoleft;
 
+static f32 CL_AngleGap(const f32 *a, const f32 *b)
+{ // the larger of the turns in pitch and yaw
+	f32 p = fabs(anglemod(a[0] - b[0] + 180) - 180);
+	f32 y = fabs(anglemod(a[1] - b[1] + 180) - 180);
+	return p > y ? p : y;
+}
+
+void CL_DemoSetAngle()
+{ // A message's angles were written before it was read, so with a teleport's
+  // svc_setangle the view would turn a message late. Turn it now, if the next
+  // message's go on from there: a view held or edited since stays as it is
+	f32 next[4]; // its length and angles
+	if(!cls.demoplayback || cl_demoleft < 16) return;
+	long at = ftell(cls.demofile);
+	bool ok = fread(next, 4, 4, cls.demofile) == 4;
+	fseek(cls.demofile, at, SEEK_SET);
+	if(!ok || CL_AngleGap(next + 1, cl.viewangles)
+			>= CL_AngleGap(next + 1, cl.mviewangles[0])) return;
+	VectorCopy(cl.viewangles, cl.mviewangles[0]);
+	VectorCopy(cl.viewangles, cl.mviewangles[1]); // no sweep to it
+}
+
 s32 CL_GetMessage()
 { // Handles recording and playback of demos, on top of NET_ code
 	if(cls.demoplayback){ // decide if it is time to grab the next message

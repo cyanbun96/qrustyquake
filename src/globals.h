@@ -627,6 +627,7 @@ void CL_BaseMove(usercmd_t *cmd);
 c8 *Key_KeynumToString(s32 keynum);
 void CL_StopPlayback();
 s32 CL_GetMessage();
+void CL_DemoSetAngle();
 void CL_Stop_f();
 void CL_Record_f();
 void CL_PlayDemo_f();
