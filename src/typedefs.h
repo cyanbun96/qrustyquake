@@ -1210,6 +1210,8 @@ typedef struct {
 	f32 viewheight;
 	f32 zoom; // 0 at fov, 1 at zoom_fov
 	f32 zoomdir; // 1 zooming in, -1 out, 0 still
+	f32 turn; // degrees still to go for the turn command
+	f32 turntime; // and the seconds left for them
 	bool paused; // send over by server
 	bool onground;
 	bool fixangle; // svc_setangle since the last svc_time

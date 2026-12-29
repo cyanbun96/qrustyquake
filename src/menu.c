@@ -1335,6 +1335,9 @@ void M_Keys_Draw()
 				12 + ((s32)(realtime * 4) & 1));
 }
 
+bool M_BindGrab() // the next key gets bound, whatever it does in menus
+{ return m_state == m_keys && bind_grab; }
+
 void M_Keys_Key(s32 k)
 {
 	if(bind_grab){ // defining a key
@@ -1391,6 +1394,13 @@ void M_Keys_Key(s32 k)
 	}
 }
 
+static cvar_t *const gamepad_numbers[] = { // six axes, then buttons
+	&jmoveaxisx, &jmoveaxisy, &jlookaxisx, &jlookaxisy, &jtrigaxis1,
+	&jtrigaxis2, &jenterbutton, &jescapebutton, &jmenubackbutton,
+	&jmenuenterbutton, &jturnbutton };
+#define GAMEPAD_NUMBERS (s32)Q_COUNTOF(gamepad_numbers)
+#define GAMEPAD_LAST (7 + GAMEPAD_NUMBERS) // after the device and 7 sliders
+
 void M_Menu_Gamepad_f()
 {
 	key_dest = key_menu;
@@ -1439,6 +1449,9 @@ void M_Gamepad_Draw()
 	M_Print(xoffs, 144, "   Trigger 2 axis");
 	M_Print(xoffs, 152, "     Enter button");
 	M_Print(xoffs, 160, "    Escape button");
+	M_Print(xoffs, 168, " Menu Back button");
+	M_Print(xoffs, 176, "Menu Enter button");
+	M_Print(xoffs, 184, "  Turn 180 button");
 	xoffs = 184;
 	M_DrawSlider(xoffs, 48, (jdeadzone.value/(1<<14)));
 	M_DrawSlider(xoffs, 56, ((jmovesens.value-0.5)/4.5));
@@ -1447,22 +1460,10 @@ void M_Gamepad_Draw()
 	M_DrawSlider(xoffs, 80, ((jlookexp.value-1)/2));
 	M_DrawSlider(xoffs, 88, jaimslow.value);
 	M_DrawSlider(xoffs, 96, jaimpull.value);
-	sprintf(temp, "%d\n", (s32)jmoveaxisx.value);
-	M_Print(xoffs, 104, temp);
-	sprintf(temp, "%d\n", (s32)jmoveaxisy.value);
-	M_Print(xoffs, 112, temp);
-	sprintf(temp, "%d\n", (s32)jlookaxisx.value);
-	M_Print(xoffs, 120, temp);
-	sprintf(temp, "%d\n", (s32)jlookaxisy.value);
-	M_Print(xoffs, 128, temp);
-	sprintf(temp, "%d\n", (s32)jtrigaxis1.value);
-	M_Print(xoffs, 136, temp);
-	sprintf(temp, "%d\n", (s32)jtrigaxis2.value);
-	M_Print(xoffs, 144, temp);
-	sprintf(temp, "%d\n", (s32)jenterbutton.value);
-	M_Print(xoffs, 152, temp);
-	sprintf(temp, "%d\n", (s32)jescapebutton.value);
-	M_Print(xoffs, 160, temp);
+	for(s32 i = 0; i < GAMEPAD_NUMBERS; i++){
+		sprintf(temp, "%d", (s32)gamepad_numbers[i]->value);
+		M_Print(xoffs, 104 + i*8, temp);
+	}
 	if(!gamepad_cursor) M_DrawCursor(80, 32);
 	else M_DrawCursor(168, 40 + gamepad_cursor*8);
 	// the sticks, triggers and buttons as they are, right of the numbers
@@ -3115,14 +3116,9 @@ static void M_Gamepad_Step(s32 dir)
 			CLAMP(1, jlookexp.value + dir*0.25, 3)); break;
 	case 6: M_CLAMP(jaimslow, dir*0.05, 1); break;
 	case 7: M_CLAMP(jaimpull, dir*0.05, 1); break;
-	case 8: M_Gamepad_Number(&jmoveaxisx, dir, axis); break;
-	case 9: M_Gamepad_Number(&jmoveaxisy, dir, axis); break;
-	case 10: M_Gamepad_Number(&jlookaxisx, dir, axis); break;
-	case 11: M_Gamepad_Number(&jlookaxisy, dir, axis); break;
-	case 12: M_Gamepad_Number(&jtrigaxis1, dir, axis); break;
-	case 13: M_Gamepad_Number(&jtrigaxis2, dir, axis); break;
-	case 14: M_Gamepad_Number(&jenterbutton, dir, buts); break;
-	case 15: M_Gamepad_Number(&jescapebutton, dir, buts); break;
+	default:
+		M_Gamepad_Number(gamepad_numbers[gamepad_cursor - 8], dir,
+			gamepad_cursor < 14 ? axis : buts);
 	}
 }
 
@@ -3152,13 +3148,13 @@ void M_Gamepad_Key(s32 k)
 	case K_UPARROW:
 		S_LocalSound("misc/menu1.wav");
 		if(gamepad_cursor == 0)
-			gamepad_cursor = 15;
+			gamepad_cursor = GAMEPAD_LAST;
 		else
 			gamepad_cursor--;
 		break;
 	case K_DOWNARROW:
 		S_LocalSound("misc/menu1.wav");
-		if(gamepad_cursor == 15)
+		if(gamepad_cursor == GAMEPAD_LAST)
 			gamepad_cursor = 0;
 		else
 			gamepad_cursor++;
@@ -4356,7 +4352,7 @@ void M_Gamepad_Mouse(s32 x, s32 y)
 	if(x >= 16 && x < 310 && y >= 32 && y < 40)
 		M_SetMouseCursor(&gamepad_cursor, 0);
 	else if(x >= 16 && x < (y < 104 ? 310 : 208) // the live display
-			&& y >= 48 && y < 48 + 15*8)
+			&& y >= 48 && y < 48 + GAMEPAD_LAST*8)
 		M_SetMouseCursor(&gamepad_cursor, 1 + (y - 48) / 8);
 }
 

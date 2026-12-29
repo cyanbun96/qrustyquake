@@ -120,6 +120,7 @@ void M_Init();                                                         // menu.h
 void M_Keydown(s32 key);
 void M_Draw();
 void M_ToggleMenu_f();
+bool M_BindGrab();
 void M_QuakeRCRan();
 void M_MouseCursor(s32 x, s32 y);
 s32 vgatext_main(SDL_Window *window, Uint16 *screen);               // vgatext.h

@@ -104,10 +104,11 @@ Memory is allocated as needed, so huge maps like The Immortal Lock load without 
 - Mouse thumb buttons can be bound
 - Gamepad support with its own "Gamepad" menu
   - Pick the controller (several can be connected, and they can be plugged in while playing), or turn it off
-  - Deadzone, move and look speed, trigger threshold, look precision (finer aim for small pushes of the stick), axes, and buttons for Enter and Escape
+  - Deadzone, move and look speed, trigger threshold, look precision (finer aim for small pushes of the stick), axes, and buttons for Enter, Escape, going back and choosing in menus, and a quick turn around
   - Aim assist: the look stick slows down near monsters, and the view is pulled to them ("Aim slowdown" and "Aim pull", 0 turns them off). Never for the mouse, only in games run locally
   - A live display of the sticks and triggers
 - Held keys and D-pad directions repeat in menus
+- `turn 180` turns around in 0.2 seconds, like "Turn 180 button" in the Gamepad menu. Takes any angle, positive to the left and negative to the right, and optionally the seconds to do it in: `turn -90 0.5`, or `turn -90 0` for at once
 - "Prev. weapon" in the key bindings menu
 - Key sequences: `bind #qqq "load quick"` loads when q is pressed three times in a row, `bind #fly fly` when the word is typed, with at most a second between keys. The keys typed so far show over the crosshair. Keys with a normal bind can't be part of one, so `unbind` them first, and a sequence that starts with a shorter one can't be finished. Only keys with a character work: `#mouse1` is the word, not the button
 - `-vimmode` makes h, j, k and l work as arrow keys

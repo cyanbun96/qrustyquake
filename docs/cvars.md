@@ -17,7 +17,7 @@ Console commands and command-line options are not covered here.
 | QuakeSpasm | QuakeSpasm, including what it took from FitzQuake; Ironwail has these too | 36 |
 | QSS, Ironwail | QuakeSpasm-Spiked and Ironwail | 2 |
 | Ironwail | Ironwail only | 15 |
-| Qrusty | none of WinQuake, QuakeSpasm 0.97, QuakeSpasm-Spiked, Ironwail 0.8.3 and Mark V | 91 |
+| Qrusty | none of WinQuake, QuakeSpasm 0.97, QuakeSpasm-Spiked, Ironwail 0.8.3 and Mark V | 94 |
 
 Where a cvar from another port works differently or has another default, its description says so.
 
@@ -359,6 +359,9 @@ Controllers that SDL recognizes are numbered like an Xbox pad on Linux: buttons 
 | `jtrigaxis2` | `5` | yes | Gamepad → Trigger 2 axis | Qrusty | Axis of the second trigger, -1 for none. |
 | `jenterbutton` | `6` | yes | Gamepad → Enter button | Qrusty | Button that acts as the Enter key, -1 for none. |
 | `jescapebutton` | `7` | yes | Gamepad → Escape button | Qrusty | Button that acts as the Escape key, -1 for none. |
+| `jmenubackbutton` | `1` | yes | Gamepad → Menu Back button | Qrusty | Another button for Escape, but only in menus: its own bind works everywhere else, and it can be bound in the Customize controls menu. -1 for none. |
+| `jmenuenterbutton` | `0` | yes | Gamepad → Menu Enter button | Qrusty | The same for Enter. |
+| `jturnbutton` | `2` | yes | Gamepad → Turn 180 button | Qrusty | Button that turns around in 0.2 seconds in the game, in place of its bind, -1 for none. For another angle or speed, bind the `turn` command. |
 
 ## Saves and startup
 

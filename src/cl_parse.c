@@ -654,6 +654,7 @@ void CL_ParseServerMessage()
 		for(i = 0; i < 3; i++)
 		       cl.viewangles[i]=MSG_ReadAngle(cl.protocolflags);
 		cl.fixangle = 1;
+		cl.turn = cl.turntime = 0; // it was meant for the old view
 		break;
 	case svc_setview:
 		cl.viewentity = MSG_ReadShort(); // the view code writes to it

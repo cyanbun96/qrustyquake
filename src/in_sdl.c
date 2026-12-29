@@ -101,10 +101,20 @@ void IN_HatRepeat()
 
 static void IN_JoyButton(s32 b, bool down)
 {
-	if(b == jenterbutton.value) Key_Event(K_ENTER, down);
-	else if(b == jescapebutton.value) Key_Event(K_ESCAPE, down);
-	else if(b < K_AUX31 - K_JOY1) // AUX31 and 32 are the triggers
-		Key_Event(K_JOY1 + b, down);
+	static u8 keys[256]; // what each one went down as, to release that
+	if(down){
+		bool menu = key_dest == key_menu && !M_BindGrab();
+		keys[b] = 0;
+		if(b == jenterbutton.value) keys[b] = K_ENTER;
+		else if(b == jescapebutton.value) keys[b] = K_ESCAPE;
+		else if(menu && b == jmenubackbutton.value) keys[b] = K_ESCAPE;
+		else if(menu && b == jmenuenterbutton.value) keys[b] = K_ENTER;
+		else if(key_dest == key_game && b == jturnbutton.value)
+			Cbuf_AddText("turn 180\n");
+		else if(b < K_AUX31 - K_JOY1) // 31 and 32 are the triggers
+			keys[b] = K_JOY1 + b;
+	}
+	if(keys[b]) Key_Event(keys[b], down);
 }
 
 static void IN_PadButton(s32 b, bool down)
@@ -402,7 +412,8 @@ void IN_Move(usercmd_t *cmd)
 	f64 push = IN_Push(jlook_x, jlook_y);
 	f64 look = pow(push, q_max(1, jlookexp.value) - 1)
 		* 0.0005*jlooksens.value*host_frametime*72.0;
-	if(in_mlook.state & 1 && !(in_strafe.state & 1) && !lookstrafe.value){
+	if(in_mlook.state & 1 && !(in_strafe.state & 1) && !lookstrafe.value
+			&& cl.turntime <= 0){ // or it holds up the turn
 		vec3_t want = {sensitivityyscale.value*m_pitch.value*jlook_y,
 			-m_yaw.value*jlook_x, 0};
 		f64 move = IN_Push(IN_Deadzone(jaxis_move_x),

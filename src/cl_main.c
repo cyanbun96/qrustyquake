@@ -512,6 +512,9 @@ void CL_Init()
 	Cvar_RegisterVariable(&jtrigaxis2);
 	Cvar_RegisterVariable(&jenterbutton);
 	Cvar_RegisterVariable(&jescapebutton);
+	Cvar_RegisterVariable(&jmenubackbutton);
+	Cvar_RegisterVariable(&jmenuenterbutton);
+	Cvar_RegisterVariable(&jturnbutton);
 	Cvar_RegisterVariable(&joysticknum);
 	Cvar_SetCallback(&joysticknum, IN_InitJoystick);
 	Cvar_RegisterVariable(&m_pitch);

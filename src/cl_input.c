@@ -102,11 +102,35 @@ bool CL_InCutscene()
 	return cl.fixangle && !cl.viewent.model;
 }
 
+static void CL_Turn_f()
+{ // like the yaw in viewpos and setpos, more is to the left
+	f32 deg = atof(Cmd_Argv(1));
+	f32 secs = Cmd_Argc() > 2 ? atof(Cmd_Argv(2)) : 0.2;
+	if(Cmd_Argc() < 2 || !isfinite(deg) || !isfinite(secs)){
+		Con_Printf("turn <degrees> [seconds] : turn left, or right "
+			"if negative, in 0.2 seconds by default\n");
+		return;
+	}
+	if(CL_InCutscene()) return;
+	deg = CLAMP(-3600, deg, 3600); // ten rounds will do
+	if(secs <= 0) cl.viewangles[YAW] += deg;
+	else{ // on top of what an unfinished one has left
+		cl.turn += deg;
+		cl.turntime = secs;
+	}
+}
+
 void CL_AdjustAngles()
 { // Moves the local angle positions
 	if(CL_InCutscene()){
 		V_StopPitchDrift();
 		return;
+	}
+	if(cl.turntime > 0){
+		f32 part = cl.turn * q_min(1, host_frametime / cl.turntime);
+		cl.viewangles[YAW] += part;
+		cl.turn -= part;
+		cl.turntime -= host_frametime;
 	}
 	f32 speed = host_frametime;
 	if(in_speed.state & 1)
@@ -234,6 +258,7 @@ void CL_InitInput()
 	Cmd_AddCommand("+jump", IN_JumpDown);
 	Cmd_AddCommand("-jump", IN_JumpUp);
 	Cmd_AddCommand("impulse", IN_Impulse);
+	Cmd_AddCommand("turn", CL_Turn_f);
 	Cmd_AddCommand("+klook", IN_KLookDown);
 	Cmd_AddCommand("-klook", IN_KLookUp);
 	Cmd_AddCommand("+mlook", IN_MLookDown);
