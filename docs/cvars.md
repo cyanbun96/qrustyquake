@@ -368,7 +368,7 @@ Controllers that SDL recognizes are numbered like an Xbox pad on Linux: buttons 
 | Cvar | Default | Saved | Menu | Origin | Description |
 |---|---|---|---|---|---|
 | `sv_autosave` | `0` | yes | Modern → Autosave/Load (sets both) | Ironwail | Saves automatically at safe moments, not in the middle of a fight. Ironwail's default is 1. |
-| `sv_autoload` | `0` | yes | Modern → Autosave/Load (sets both) | Ironwail | Loads the autosave instead of restarting the level: 0 never, 1 asks, 2 loads without asking when you died, 3 always loads without asking. Ironwail's default is 2. |
+| `sv_autoload` | `0` | yes | Modern → Autosave/Load (sets both) | Ironwail | Loads the last save, an autosave or your own, instead of restarting the level: 0 never, 1 asks, 2 loads without asking when you died, 3 always loads without asking. Ironwail's default is 2. |
 | `sv_autosave_interval` | `30` | yes | Modern → Save Interval | Ironwail | Roughly the seconds between autosaves. |
 | `cl_startdemos` | `1` | yes | Modern → Startup Behavior | QuakeSpasm | Plays the demo loop at startup. |
 | `cl_automenu` | `0` | yes | Modern → Startup Behavior | Qrusty | Opens the main menu at startup. The menu sets the pair: Demos is `cl_startdemos 1` and `cl_automenu 0`, Menu is 0 and 1, Console both 0. |

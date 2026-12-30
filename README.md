@@ -129,7 +129,7 @@ Memory is allocated as needed, so huge maps like The Immortal Lock load without 
   - Sorts by name, monsters, secrets or date
   - PgUp/PgDn or U/D (AUX1/AUX2 on controllers) to scroll quickly
 - "Mods" menu to switch mods without restarting (also `game <name>`)
-- Autosaves from Ironwail ("Autosave/Load", `sv_autosave`, `sv_autoload`, `sv_autosave_interval`): saves at a safe moment, not in the middle of a fight, and when you die offers to load it instead of restarting the level
+- Autosaves from Ironwail ("Autosave/Load", `sv_autosave`, `sv_autoload`, `sv_autosave_interval`): saves at a safe moment, not in the middle of a fight, and when you die offers to load the last save, that one or your own, instead of restarting the level
 - Delete saves from the Load and Save menus with the Delete key, or with `deletesave <name>`
 - `resurrect` brings you back to life where you died, weapons and all (a cheat)
 - `scr_showhints` shows where the secrets (1), monsters (2), keys and what they unlock (4), exits (8), buttons and shootable doors (16), items (32) and invisible triggers (64) of a level are, through walls, with names and distances (a cheat). Add the numbers up to combine them: 3 is secrets and monsters, 127 everything

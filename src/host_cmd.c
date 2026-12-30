@@ -226,7 +226,7 @@ static bool Host_AutoLoad()
 		return false;
 	sv.autoloading = true;
 	Con_Printf("Autoloading...\n");
-	Cbuf_AddText(va("load auto_%s\n", sv.name));
+	Cbuf_AddText(va("load \"%s\"\n", sv.lastsave));
 	Cbuf_Execute();
 	if(sv.autoloading){
 		sv.autoloading = false;
@@ -585,6 +585,7 @@ void Host_DeleteSave_f()
 		Con_Printf("ERROR: couldn't delete %s\n", name);
 		return;
 	}
+	Host_InvalidateSave(arg); // or dying would offer to load it
 	Con_Printf("Deleted save %s\n", arg);
 }
 
