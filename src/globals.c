@@ -163,7 +163,7 @@ s32 key_linepos;
 s32 key_lastpress;
 s32 edit_line = 0;
 keydest_t key_dest;
-s32 key_count; // incremented every key event
+bool key_modal; // SCR_ModalMessage takes the keys
 c8 *keybindings[256];
 c8 chat_buffer[32];
 bool team_message = 0;

@@ -822,7 +822,7 @@ void M_Menu_Quit_f();
 void ExtraMaps_NewGame();
 void Modlist_Init();
 EX s32 key_lastpress;                                                  // keys.c
-EX s32 key_count;
+EX bool key_modal;
 EX c8 *keybindings[256];
 EX c8 chat_buffer[32];
 void R_SetWateralpha_f(cvar_t *var);                                 // r_misc.c

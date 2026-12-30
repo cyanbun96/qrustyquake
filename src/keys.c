@@ -638,8 +638,7 @@ void Key_Event(s32 key, bool down) // Should NOT be called during an interrupt!
 	static s32 key_repeats[256]; // if > 1, it is autorepeating
 	if(!down) key_repeats[key] = 0;
 	key_lastpress = key;
-	key_count++;
-	if(key_count <= 0) return; // just catching keys for Con_NotifyBox
+	if(key_modal) return; // it only looks at key_lastpress
 	if(down){ // update auto-repeat status
 		key_repeats[key]++;
 		if(key != K_BACKSPACE && key != K_PAUSE
