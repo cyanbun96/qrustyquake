@@ -265,7 +265,8 @@ void Sys_SendKeyEvents()
 		// ON grabs the mouse, kinda like SetRelativeMouseMode(SDL_TRUE)
 		// Fullscreen grabs the mouse unconditionally
 		case SDL_EVENT_MOUSE_MOTION:
-			if(key_dest == key_game){
+			// a prompt's motion would turn the view after it
+			if(key_dest == key_game && !key_modal){
 #ifndef SDL_PLATFORM_DOS // see the motion counters below
 				mouse_x += event.motion.xrel;
 				mouse_y += event.motion.yrel;
@@ -354,7 +355,8 @@ void Sys_SendKeyEvents()
 #ifdef SDL_PLATFORM_DOS // SDL's DOS mouse has no relative mode, its motion
 	__dpmi_regs r = {.x.ax = 0x0b}; // stops at the screen's edges, so the
 	__dpmi_int(0x33, &r); // driver's motion counters, in mickeys like DOS
-	if(key_dest == key_game){ // Quake, read and reset in menus too
+	// Quake, read and reset in menus and prompts too
+	if(key_dest == key_game && !key_modal){
 		mouse_x += (s16)r.x.cx;
 		mouse_y += (s16)r.x.dx;
 	}
